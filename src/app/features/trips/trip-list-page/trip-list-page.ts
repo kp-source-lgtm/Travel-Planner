@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TripSummary } from '../../../core/domain/trip-creation';
+import { LegacyImportReport, LegacyTripImport } from '../../../core/state/legacy-trip-import';
 import { TripCatalog } from '../../../core/state/trip-catalog';
 
 @Component({
   selector: 'app-trip-list-page',
   imports: [RouterLink],
-  providers: [TripCatalog],
+  providers: [TripCatalog, LegacyTripImport],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
@@ -17,6 +18,40 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
         </div>
         <a class="primary" routerLink="/trips/new">Create trip</a>
       </header>
+      @if (legacyImport.pending() > 0 || legacyImport.importing()) {
+        <section
+          class="import-banner"
+          aria-label="Import browser trips"
+          [attr.aria-busy]="legacyImport.importing()"
+        >
+          <p>
+            {{ legacyImport.pending() }} {{ legacyImport.pending() === 1 ? 'trip' : 'trips' }}
+            saved in this browser can be copied to your trip catalog. The browser copies will be
+            kept.
+          </p>
+          <button
+            type="button"
+            [disabled]="legacyImport.importing() || catalog.deleting() !== null"
+            (click)="importBrowserTrips()"
+          >
+            {{ legacyImport.importing() ? 'Importing…' : 'Import browser trips' }}
+          </button>
+        </section>
+      }
+      @if (legacyImport.unreadable() > 0 && !importReport()) {
+        <p class="warning" role="status">
+          Unreadable browser records left untouched: {{ legacyImport.unreadable() }}.
+        </p>
+      }
+      @if (importReport(); as report) {
+        <p class="notice" role="status" aria-label="Browser trip import result">
+          Imported: {{ report.imported }}. Already in the catalog: {{ report.skipped }}. Could not
+          import: {{ report.failed }}. Unreadable browser records: {{ report.unreadable }}.
+        </p>
+      }
+      @if (importError(); as error) {
+        <p class="error-banner" role="alert">{{ error }}</p>
+      }
       @let state = catalog.state();
       @if (state.status === 'ready') {
         @if (state.listing.unreadableCount > 0) {
@@ -30,21 +65,19 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
         }
         @if (pendingDelete(); as target) {
           <section class="confirmation" role="alert" aria-label="Confirm trip deletion">
-            <p>
-              Delete “{{ target.title }}”? This will remove the itinerary and its activities.
-            </p>
+            <p>Delete “{{ target.title }}”? This will remove the itinerary and its activities.</p>
             <div class="confirm-actions">
               <button
                 type="button"
                 class="danger-btn"
-                [disabled]="catalog.deleting() !== null"
+                [disabled]="catalog.deleting() !== null || legacyImport.importing()"
                 (click)="confirmDelete()"
               >
                 {{ catalog.deleting() === target.id ? 'Deleting…' : 'Delete trip' }}
               </button>
               <button
                 type="button"
-                [disabled]="catalog.deleting() !== null"
+                [disabled]="catalog.deleting() !== null || legacyImport.importing()"
                 (click)="pendingDelete.set(null)"
               >
                 Cancel
@@ -72,7 +105,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
                 <button
                   type="button"
                   class="delete-link"
-                  [disabled]="catalog.deleting() !== null"
+                  [disabled]="catalog.deleting() !== null || legacyImport.importing()"
                   [attr.aria-label]="'Delete ' + trip.title"
                   (click)="requestDelete(trip)"
                 >
@@ -93,7 +126,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
       } @else if (state.status === 'error') {
         <section role="alert">
           <p>{{ state.error.message }}</p>
-          <button type="button" (click)="catalog.load()">Retry</button>
+          <button type="button" (click)="loadTrips()">Retry</button>
         </section>
       } @else {
         <p role="status">Loading saved trips…</p>
@@ -202,6 +235,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
     .delete-link:hover {
       text-decoration: underline;
     }
+    .import-banner,
     .confirmation {
       padding: 18px 20px;
       margin-bottom: 24px;
@@ -209,6 +243,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
       border: 1px solid var(--warning-border);
       border-radius: var(--radius-banner);
     }
+    .import-banner p,
     .confirmation p {
       margin: 0 0 12px;
       color: var(--ink);
@@ -271,12 +306,33 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
 })
 export class TripListPage {
   readonly catalog = inject(TripCatalog);
+  readonly legacyImport = inject(LegacyTripImport);
+  readonly importReport = signal<LegacyImportReport | null>(null);
+  readonly importError = signal<string | null>(null);
   readonly pendingDelete = signal<TripSummary | null>(null);
   readonly deleteError = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
 
   constructor() {
+    this.loadTrips();
+  }
+
+  loadTrips(): void {
     void this.catalog.load();
+    void this.legacyImport.scan();
+  }
+
+  async importBrowserTrips(): Promise<void> {
+    if (this.legacyImport.importing() || this.catalog.deleting() !== null) return;
+    this.importReport.set(null);
+    this.importError.set(null);
+    const result = await this.legacyImport.importAll();
+    if (result.ok) {
+      this.importReport.set(result.value);
+      await this.catalog.load();
+    } else {
+      this.importError.set(result.error.message);
+    }
   }
 
   requestDelete(trip: TripSummary): void {
@@ -292,6 +348,7 @@ export class TripListPage {
     const result = await this.catalog.remove(target.id);
     if (result.ok) {
       this.pendingDelete.set(null);
+      void this.legacyImport.scan();
       this.notice.set(`Deleted “${target.title}”.`);
     } else {
       this.deleteError.set(result.error.message);
