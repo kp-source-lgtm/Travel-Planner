@@ -158,4 +158,34 @@ describe('/api/auth and account scoping', () => {
         .statusCode,
     ).toBe(200);
   });
+
+  it('refuses trip requests from a tab that still expects another account', async () => {
+    const amyResponse = await register('amy');
+    const amyId = amyResponse.json().user.id;
+    const ben = session(await register('ben'));
+    const demo = createDemoTrip();
+    const stale = await as(ben, {
+      method: 'PUT',
+      url: '/api/trips/tokyo-demo',
+      headers: { 'if-none-match': '*', 'x-expected-user': amyId },
+      payload: demo,
+    });
+    expect(stale.statusCode).toBe(401);
+    expect(stale.json()).toMatchObject({ code: 'unauthenticated' });
+    expect((await as(ben, { method: 'GET', url: '/api/trips' })).json().trips).toEqual([]);
+
+    const benId = (await as(ben, { method: 'GET', url: '/api/auth/me' })).json().user.id;
+    const current = await as(ben, {
+      method: 'GET',
+      url: '/api/trips',
+      headers: { 'x-expected-user': benId },
+    });
+    expect(current.statusCode).toBe(200);
+    const me = await as(ben, {
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { 'x-expected-user': amyId },
+    });
+    expect(me.statusCode).toBe(200);
+  });
 });

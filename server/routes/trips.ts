@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { AppError } from '../../src/app/core/domain/errors';
 import { tripId } from '../../src/app/core/domain/primitives';
 import { parseTrip } from '../../src/app/core/domain/trip-validation';
 import { HttpError } from '../http-error';
@@ -30,8 +31,17 @@ export function registerTripRoutes(
   store: SqliteTripStore,
   accounts: AccountStore,
 ): void {
-  const owner = (request: FastifyRequest, reply: FastifyReply) =>
-    requireUser(accounts, request, reply).id;
+  const owner = (request: FastifyRequest, reply: FastifyReply): string => {
+    const user = requireUser(accounts, request, reply);
+    // A tab that still shows another account must not act on this one (cross-tab sign-in).
+    const expected = header(request, 'x-expected-user');
+    if (expected !== undefined && expected !== user.id)
+      throw new AppError(
+        'unauthenticated',
+        'You signed in as a different account in another tab. Sign in again to continue.',
+      );
+    return user.id;
+  };
 
   app.get('/trips', async (request, reply) => store.list(owner(request, reply)));
 
