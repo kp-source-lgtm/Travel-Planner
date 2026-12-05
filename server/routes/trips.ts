@@ -2,7 +2,9 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { tripId } from '../../src/app/core/domain/primitives';
 import { parseTrip } from '../../src/app/core/domain/trip-validation';
 import { HttpError } from '../http-error';
+import { AccountStore } from '../db/account-store';
 import { SqliteTripStore } from '../db/sqlite-trip-store';
+import { requireUser } from './auth';
 
 type TripRequest = FastifyRequest<{ Params: { tripId: string } }>;
 
@@ -23,16 +25,25 @@ function parseIfMatch(value: string): number {
   return revision;
 }
 
-export function registerTripRoutes(app: FastifyInstance, store: SqliteTripStore): void {
-  app.get('/trips', async () => store.list());
+export function registerTripRoutes(
+  app: FastifyInstance,
+  store: SqliteTripStore,
+  accounts: AccountStore,
+): void {
+  const owner = (request: FastifyRequest, reply: FastifyReply) =>
+    requireUser(accounts, request, reply).id;
+
+  app.get('/trips', async (request, reply) => store.list(owner(request, reply)));
 
   app.get('/trips/:tripId', async (request: TripRequest, reply: FastifyReply) => {
-    const stored = store.load(tripId(request.params.tripId));
+    const ownerId = owner(request, reply);
+    const stored = store.load(ownerId, tripId(request.params.tripId));
     if (!stored) throw new HttpError(404, 'not-found', 'Trip not found.');
     return reply.header('ETag', etag(stored.revision)).send(stored);
   });
 
   app.put('/trips/:tripId', async (request: TripRequest, reply: FastifyReply) => {
+    const ownerId = owner(request, reply);
     const id = tripId(request.params.tripId);
     const ifMatch = header(request, 'if-match');
     const ifNoneMatch = header(request, 'if-none-match');
@@ -48,7 +59,7 @@ export function registerTripRoutes(app: FastifyInstance, store: SqliteTripStore)
     const trip = parseTrip(request.body);
     if (trip.id !== id)
       throw new HttpError(400, 'validation', 'The trip id does not match the request URL.');
-    const stored = store.save(trip, expectedRevision);
+    const stored = store.save(ownerId, trip, expectedRevision);
     return reply
       .code(expectedRevision === null ? 201 : 200)
       .header('ETag', etag(stored.revision))
@@ -56,9 +67,10 @@ export function registerTripRoutes(app: FastifyInstance, store: SqliteTripStore)
   });
 
   app.delete('/trips/:tripId', async (request: TripRequest, reply: FastifyReply) => {
+    const ownerId = owner(request, reply);
     const id = tripId(request.params.tripId);
     const ifMatch = header(request, 'if-match');
-    store.delete(id, ifMatch === undefined ? undefined : parseIfMatch(ifMatch));
+    store.delete(ownerId, id, ifMatch === undefined ? undefined : parseIfMatch(ifMatch));
     return reply.code(204).send();
   });
 }

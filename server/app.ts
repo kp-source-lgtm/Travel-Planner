@@ -1,7 +1,16 @@
-import Fastify, { FastifyError, FastifyInstance, FastifyServerOptions } from 'fastify';
+import cookie from '@fastify/cookie';
+import Fastify, {
+  FastifyError,
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  FastifyServerOptions,
+} from 'fastify';
 import { AppError, ErrorCode } from '../src/app/core/domain/errors';
+import { AccountStore } from './db/account-store';
 import { SqliteTripStore } from './db/sqlite-trip-store';
 import { HttpError } from './http-error';
+import { AuthLimits, registerAuthRoutes } from './routes/auth';
 import { registerTripRoutes } from './routes/trips';
 
 export const BODY_LIMIT = 2_097_152;
@@ -19,12 +28,43 @@ const STATUS: Readonly<Record<ErrorCode, number>> = {
 
 export interface AppOptions {
   readonly store: SqliteTripStore;
+  readonly accounts: AccountStore;
   readonly logger?: FastifyServerOptions['logger'];
+  readonly limits?: AuthLimits;
+}
+
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+function hostname(url: string): string | null {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
+/**
+ * DNS-rebinding and CSRF guard: the API answers only requests addressed to a loopback name, and
+ * only from loopback pages when the browser says where the request came from.
+ */
+async function loopbackOnly(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const host = hostname('http://' + (request.headers.host ?? ''));
+  const origin = request.headers.origin;
+  const originHost = origin === undefined ? null : hostname(origin);
+  if (
+    host === null ||
+    !LOCAL_HOSTNAMES.has(host) ||
+    (origin !== undefined && (originHost === null || !LOCAL_HOSTNAMES.has(originHost)))
+  ) {
+    await reply
+      .code(403)
+      .send({ code: 'forbidden-host', message: 'This server only accepts local requests.' });
+  }
 }
 
 /** Builds the API without listening, so tests can use app.inject(). */
 export function buildApp(options: AppOptions): FastifyInstance {
   const app = Fastify({ bodyLimit: BODY_LIMIT, logger: options.logger ?? false });
+  app.register(cookie);
+  app.addHook('onRequest', loopbackOnly);
 
   app.addHook('onSend', async (request, reply) => {
     if (request.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
@@ -60,7 +100,8 @@ export function buildApp(options: AppOptions): FastifyInstance {
   app.get('/api/health', async () => ({ ok: true }));
   app.register(
     async (api) => {
-      registerTripRoutes(api, options.store);
+      registerAuthRoutes(api, options.accounts, options.limits);
+      registerTripRoutes(api, options.store, options.accounts);
     },
     { prefix: '/api' },
   );
