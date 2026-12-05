@@ -26,14 +26,18 @@ flowchart TD
   MapState --> Domain
   Local[LocalTripRepository] --> Contract
   Local --> Domain
+  Http[HttpTripRepository] --> Contract
+  Http --> Domain
+  Http -- /api/trips --> Server[Fastify + SqliteTripStore in server/]
+  Server --> Domain
   Google[Google Maps JS SDK adapters] --> MapPorts
   Google --> Domain
   UI --> Domain
-  App[Application configuration] --> Local
+  App[Application configuration] --> Http
   App --> Google
 ```
 
-> Companion living documents: [docs/DESIGN_CLASS_DIAGRAM.md](./docs/DESIGN_CLASS_DIAGRAM.md) (UML class diagrams across all layers) and [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) (traceable FR & NFR catalog).
+> Companion living documents: [docs/DESIGN_CLASS_DIAGRAM.md](./docs/DESIGN_CLASS_DIAGRAM.md) (UML class diagrams across all layers), [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) (traceable FR & NFR catalog), and [docs/SQLITE_BACKEND_PLAN.md](./docs/SQLITE_BACKEND_PLAN.md) (Fastify + `node:sqlite` backend plan).
 
 The domain imports no Angular or storage APIs. Presentational activity components do not import the store or repository. The state layer does not import the demo or feature components. Application configuration wires the demo seed and storage adapter.
 
@@ -71,7 +75,7 @@ Local storage uses one key per trip: travel-planner:trip:<id>. Each record conta
 
 The local adapter validates reads and writes, reports access/quota failures, and does not overwrite corrupt records. Web Locks serialize cooperating writers where available; revision checks protect against stale snapshots. A server adapter must enforce revisions atomically, for example through ETags. The browser adapter has no cross-device sync, authentication, or unlimited storage.
 
-Successful saves return canonical data to the store. A future server may normalize data; the store must use the returned trip rather than assume the submitted object is authoritative.
+Successful saves return canonical data to the store. The SQLite server normalizes data (for example, activity order); the store must use the returned trip rather than assume the submitted object is authoritative.
 
 ## State and concurrency
 
@@ -117,13 +121,17 @@ Build a calendar form that submits DayDraft values to replaceDays. Prompt the us
 
 ### Backend
 
-Implement TripRepository with HttpClient, decode responses through parseTrip, enforce expectedRevision on the server, and change the DI provider. Preserve operation-state and repository contract tests.
+The backend (`server/`) pairs **Fastify** with Node's built-in **`node:sqlite` (`DatabaseSync`)** over three normalized tables (`trips`, `itinerary_days`, `activities`) in `WAL` mode with `PRAGMA foreign_keys = ON`. Because `core/domain/` has zero framework dependencies, the server imports `parseTrip()` directly to validate every incoming write before opening a `BEGIN IMMEDIATE` transaction. Tables are `STRICT`; activities link to days through the composite key `(trip_id, day_id)` because day ids repeat across trips.
+
+The API (`/api/trips`) answers `412` when an `If-Match` / `If-None-Match` precondition fails, `428` when a `PUT` sends neither or both, and `400` when the body's trip id differs from the URL. Errors are always `{ code, message }`, every response carries `Cache-Control: no-store`, request bodies are capped at 2 MB, and the server listens on `127.0.0.1` only because it has no authentication. Data lives in `data/travel-planner.db` (override with `TRIPS_DB`; port with `PORT`).
+
+On the client, `HttpTripRepository` extends `TripRepository` using `HttpClient`, sends `If-None-Match: *` on create and `If-Match: "v<revision>"` on updates/deletes, decodes responses through `parseTrip()` and `parseTripSummary()`, maps HTTP statuses to the existing `AppError` codes, and swaps into `app.config.ts` with a single DI provider change while preserving all store operation-state and repository contract tests. `scripts/check-architecture.mjs` prevents `src/app/` from importing `server/` and restricts `server/` imports to `core/domain/`.
 
 ### New trip UI
 
 TripForm emits CreateTripInput to CreateTripPage. TripCatalog generates a new TripId, calls the pure createTrip factory, saves with expectedRevision null, and returns the saved ID for navigation. The domain generates inclusive calendar dates with UTC date arithmetic so daylight-saving changes cannot skip or duplicate days. New trips have no activities.
 
-The repository list method returns validated TripSummary entries plus an unreadable-record count. The local adapter enumerates per-trip keys without maintaining a second index that could drift out of sync. Invalid records are preserved and reported while valid trips remain accessible. TripListPage is the default home page; the demo is optional. Listing currently validates full snapshots, so a server adapter should implement a summary endpoint when catalog size warrants it.
+The repository list method returns validated TripSummary entries plus an unreadable-record count. The local adapter enumerates per-trip keys without maintaining a second index that could drift out of sync. Invalid records are preserved and reported while valid trips remain accessible. TripListPage is the default home page; the demo is optional. The local adapter validates full snapshots when listing; the HTTP adapter reads a SQL summary projection instead, sorts it with the same comparator, and always reports `unreadableCount: 0` (a corrupt row surfaces as a `storage` error when that trip is opened).
 
 ### Currency conversion
 
