@@ -2,7 +2,7 @@ import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { AppError } from '../../src/app/core/domain/errors';
 import { TripId, immutable, tripId } from '../../src/app/core/domain/primitives';
 import { Activity, Trip } from '../../src/app/core/domain/trip';
-import { TripSummary } from '../../src/app/core/domain/trip-creation';
+import { CatalogEntry } from '../../src/app/core/domain/trip-creation';
 import { parseTrip } from '../../src/app/core/domain/trip-validation';
 
 export interface StoredTrip {
@@ -10,7 +10,7 @@ export interface StoredTrip {
   readonly revision: number;
 }
 export interface TripListing {
-  readonly trips: readonly TripSummary[];
+  readonly trips: readonly CatalogEntry[];
   readonly unreadableCount: number;
 }
 type Row = Record<string, unknown>;
@@ -43,7 +43,7 @@ export class SqliteTripStore {
     this.statements = {
       list: prepare(`
         SELECT t.id, t.title, t.destination, MIN(d.date) AS startDate, MAX(d.date) AS endDate,
-               COUNT(d.id) AS dayCount
+               COUNT(d.id) AS dayCount, t.revision
         FROM trips t
         LEFT JOIN itinerary_days d ON d.owner_id = t.owner_id AND d.trip_id = t.id
         WHERE t.owner_id = ?
@@ -91,6 +91,7 @@ export class SqliteTripStore {
         startDate: nullableText(row['startDate']),
         endDate: nullableText(row['endDate']),
         dayCount: Number(row['dayCount']),
+        revision: Number(row['revision']),
       }),
     );
     return immutable({ trips, unreadableCount: 0 });

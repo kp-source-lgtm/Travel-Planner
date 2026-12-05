@@ -41,7 +41,7 @@ describe('HttpTripRepository', () => {
 
   it('sorts and freezes decoded summaries using the local catalog ordering', async () => {
     const list = repository.list();
-    const row = tripSummary(trip);
+    const row = { ...tripSummary(trip), revision: 4 };
     http.expectOne({ method: 'GET', url }).flush({
       trips: [
         { ...row, id: 'z', title: 'Zebra' },
@@ -52,6 +52,7 @@ describe('HttpTripRepository', () => {
     });
     const result = await list;
     expect(result.trips.map((item) => item.id)).toEqual(['a', 'b', 'z']);
+    expect(result.trips[0]?.revision).toBe(4);
     expect(Object.isFrozen(result.trips)).toBe(true);
     expect(Object.isFrozen(result.trips[0])).toBe(true);
   });
@@ -59,7 +60,9 @@ describe('HttpTripRepository', () => {
   it.each([
     { trips: {}, unreadableCount: 0 },
     { trips: [], unreadableCount: -1 },
-    { trips: [{ ...tripSummary(trip), startDate: '2029-02-30' }], unreadableCount: 0 },
+    { trips: [{ ...tripSummary(trip), startDate: '2029-02-30', revision: 1 }], unreadableCount: 0 },
+    { trips: [tripSummary(trip)], unreadableCount: 0 },
+    { trips: [{ ...tripSummary(trip), revision: 0 }], unreadableCount: 0 },
   ])('rejects invalid catalog data', async (body) => {
     const list = repository.list();
     http.expectOne(url).flush(body);

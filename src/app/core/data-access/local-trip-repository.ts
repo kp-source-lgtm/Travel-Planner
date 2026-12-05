@@ -2,7 +2,7 @@ import { inject, Injectable, InjectionToken } from '@angular/core';
 import { AppError } from '../domain/errors';
 import { Trip } from '../domain/trip';
 import { TripId, tripId, immutable } from '../domain/primitives';
-import { TripSummary, tripSummary } from '../domain/trip-creation';
+import { CatalogEntry, tripSummary } from '../domain/trip-creation';
 import { parseTrip, record } from '../domain/trip-validation';
 import { StoredTrip, TripRepository, TripListing } from './trip-repository';
 
@@ -67,14 +67,14 @@ export class LocalTripRepository extends TripRepository {
         'Browser storage is unavailable. Allow site storage and retry.',
       );
     }
-    const trips: TripSummary[] = [];
+    const trips: CatalogEntry[] = [];
     let unreadableCount = 0;
     const prefix = 'travel-planner:trip:';
     for (const key of keys) {
       if (!key.startsWith(prefix)) continue;
       try {
         const stored = await this.load(tripId(key.slice(prefix.length)));
-        if (stored) trips.push(tripSummary(stored.trip));
+        if (stored) trips.push({ ...tripSummary(stored.trip), revision: stored.revision });
       } catch {
         unreadableCount++;
       }
@@ -152,10 +152,7 @@ export class LocalTripRepository extends TripRepository {
           throw new AppError('storage', 'Saved trip identity does not match its storage key.');
         }
         if (expectedRevision !== undefined && current.revision !== expectedRevision) {
-          throw new AppError(
-            'conflict',
-            'This trip changed elsewhere. Reload it before deleting.',
-          );
+          throw new AppError('conflict', 'This trip changed elsewhere. Reload it before deleting.');
         }
         this.storage.removeItem(key);
       } catch (error) {

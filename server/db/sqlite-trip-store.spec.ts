@@ -133,6 +133,7 @@ describe('SqliteTripStore', () => {
       startDate: '2027-01-01',
       endDate: '2027-01-03',
       dayCount: 3,
+      revision: 1,
     });
     expect(listing.trips.find((trip) => trip.id === 'a')).toMatchObject({
       startDate: null,

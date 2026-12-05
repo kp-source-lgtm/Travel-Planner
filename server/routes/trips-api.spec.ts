@@ -73,6 +73,7 @@ describe('/api/trips', () => {
           startDate: demo.days[0]?.date,
           endDate: demo.days.at(-1)?.date,
           dayCount: demo.days.length,
+          revision: 2,
         },
       ],
       unreadableCount: 0,

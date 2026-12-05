@@ -1,9 +1,9 @@
 import { Trip } from '../domain/trip';
 import { TripId } from '../domain/primitives';
-import { TripSummary } from '../domain/trip-creation';
+import { CatalogEntry } from '../domain/trip-creation';
 
 export interface TripListing {
-  readonly trips: readonly TripSummary[];
+  readonly trips: readonly CatalogEntry[];
   readonly unreadableCount: number;
 }
 

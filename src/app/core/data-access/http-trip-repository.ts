@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { REQUEST_REFUSED_MESSAGE, TRIP_REQUEST_TIMEOUT, sendHttpRequest } from './http-request';
 import { AppError, ErrorCode, requireCondition } from '../domain/errors';
 import { TripId, immutable, tripId } from '../domain/primitives';
-import { parseTripSummary } from '../domain/trip-creation';
+import { parseCatalogEntry } from '../domain/trip-creation';
 import { Trip } from '../domain/trip';
 import { parseTrip, record } from '../domain/trip-validation';
 import { StoredTrip, TripListing, TripRepository } from './trip-repository';
@@ -94,7 +94,7 @@ export class HttpTripRepository extends TripRepository {
           unreadableCount >= 0,
         'Invalid unreadable trip count.',
       );
-      const trips = rows.map(parseTripSummary);
+      const trips = rows.map(parseCatalogEntry);
       requireCondition(
         new Set(trips.map(({ id }) => id)).size === trips.length,
         'Duplicate trip ID.',

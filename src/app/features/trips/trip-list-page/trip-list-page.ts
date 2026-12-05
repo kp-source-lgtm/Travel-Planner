@@ -30,7 +30,9 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
           </p>
           <button
             type="button"
-            [disabled]="legacyImport.importing() || catalog.deleting() !== null"
+            [disabled]="
+              legacyImport.importing() || catalog.deleting() !== null || pendingDelete() !== null
+            "
             (click)="importBrowserTrips()"
           >
             {{ legacyImport.importing() ? 'Importing…' : 'Import browser trips' }}
@@ -322,7 +324,9 @@ export class TripListPage {
   }
 
   async importBrowserTrips(): Promise<void> {
-    if (this.legacyImport.importing() || this.catalog.deleting() !== null) return;
+    if (this.legacyImport.importing() || this.catalog.deleting() !== null || this.pendingDelete()) {
+      return;
+    }
     this.importReport.set(null);
     this.importError.set(null);
     const result = await this.legacyImport.importAll();
@@ -350,6 +354,9 @@ export class TripListPage {
       void this.legacyImport.scan();
       this.notice.set(`Deleted “${target.title}”.`);
     } else {
+      if (result.error.code === 'conflict' || result.error.code === 'not-found') {
+        this.pendingDelete.set(null);
+      }
       this.deleteError.set(result.error.message);
     }
   }

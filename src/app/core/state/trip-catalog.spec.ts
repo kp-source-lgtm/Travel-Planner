@@ -65,4 +65,47 @@ describe('TripCatalog', () => {
     });
     expect(await repository.load(tripId('custom'))).toBeNull();
   });
+  it('deletes with the listed revision and refreshes the list when the trip changed meanwhile', async () => {
+    await catalog.create(input);
+    await catalog.load();
+    const deleteSpy = vi.spyOn(repository, 'delete');
+    const stored = await repository.load(tripId('custom'));
+    await repository.save({ ...stored!.trip, title: 'Rome, edited elsewhere' }, 1);
+
+    expect(await catalog.remove(tripId('custom'))).toEqual({
+      ok: false,
+      error: {
+        code: 'conflict',
+        message: 'This trip changed since the list loaded. Check it and delete again.',
+      },
+    });
+    expect(deleteSpy).toHaveBeenLastCalledWith('custom', 1);
+    expect(await repository.load(tripId('custom'))).not.toBeNull();
+    expect(catalog.state()).toMatchObject({
+      status: 'ready',
+      listing: { trips: [{ id: 'custom', title: 'Rome, edited elsewhere', revision: 2 }] },
+    });
+    expect(catalog.deleting()).toBeNull();
+
+    expect(await catalog.remove(tripId('custom'))).toEqual({ ok: true, value: undefined });
+    expect(deleteSpy).toHaveBeenLastCalledWith('custom', 2);
+  });
+  it('refreshes the list when the trip was already deleted elsewhere', async () => {
+    await catalog.create(input);
+    await catalog.load();
+    await repository.delete(tripId('custom'));
+    expect(await catalog.remove(tripId('custom'))).toMatchObject({
+      ok: false,
+      error: { code: 'not-found' },
+    });
+    expect(catalog.state()).toMatchObject({ status: 'ready', listing: { trips: [] } });
+  });
+  it('refuses to delete a trip that is not in the loaded list', async () => {
+    const deleteSpy = vi.spyOn(repository, 'delete');
+    expect(await catalog.remove(tripId('unknown'))).toMatchObject({
+      ok: false,
+      error: { code: 'conflict' },
+    });
+    expect(deleteSpy).not.toHaveBeenCalled();
+  });
 });

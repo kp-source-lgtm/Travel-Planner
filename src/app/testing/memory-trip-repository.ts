@@ -10,7 +10,7 @@ export class MemoryTripRepository extends TripRepository {
   override async list(): Promise<TripListing> {
     return {
       trips: [...this.items.values()]
-        .map((item) => tripSummary(item.trip))
+        .map((item) => ({ ...tripSummary(item.trip), revision: item.revision }))
         .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)),
       unreadableCount: 0,
     };

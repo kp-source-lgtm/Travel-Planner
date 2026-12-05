@@ -99,6 +99,35 @@ describe('Importing browser trips from the catalog', () => {
     expect([...records]).toEqual(originalRecords);
   });
 
+  it('closes a stale delete confirmation and requires a fresh review of the changed trip', async () => {
+    await destination.save(existingTrip, null);
+    const { page, settle } = await catalog();
+
+    page.querySelector<HTMLButtonElement>('.delete-link')!.click();
+    await settle();
+    expect(page.querySelector('.confirmation')?.textContent).toContain(existingTrip.title);
+
+    const changed = { ...existingTrip, title: 'Updated in another tab' };
+    await destination.save(changed, 1);
+    page.querySelector<HTMLButtonElement>('.confirmation .danger-btn')!.click();
+    await settle();
+
+    expect(page.querySelector('.confirmation')).toBeNull();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      'This trip changed since the list loaded. Check it and delete again.',
+    );
+    expect(page.querySelector('[href="/trips/saved-trip"]')?.textContent).toContain(changed.title);
+    expect(await destination.load(existingTrip.id)).toMatchObject({ revision: 2 });
+
+    page.querySelector<HTMLButtonElement>('.delete-link')!.click();
+    await settle();
+    expect(page.querySelector('.confirmation')?.textContent).toContain(changed.title);
+    page.querySelector<HTMLButtonElement>('.confirmation .danger-btn')!.click();
+    await settle();
+
+    expect(await destination.load(existingTrip.id)).toBeNull();
+  });
+
   it('keeps a failed copy available for retry and reports success after retrying', async () => {
     records.delete(storageKey(existingTrip.id));
     const save = vi.spyOn(destination, 'save');
