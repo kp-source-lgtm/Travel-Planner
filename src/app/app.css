@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+.app-nav {
+  max-width: 1050px;
+  margin: auto;
+  padding: 18px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.app-nav div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.app-nav a {
+  color: var(--brand);
+  text-decoration: none;
+  font-weight: 600;
+}
+.app-nav a:hover {
+  text-decoration: underline;
+}

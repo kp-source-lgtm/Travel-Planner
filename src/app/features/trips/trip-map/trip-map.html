@@ -1,0 +1,96 @@
+<section class="map-panel" aria-labelledby="route-map-heading">
+  <div class="map-header">
+    <div>
+      <h3 id="route-map-heading">Route map</h3>
+      <p class="map-summary">
+        {{ summaryText() }}
+        @if (mapStore.routeLoading()) {
+          <span> · Updating…</span>
+        }
+      </p>
+    </div>
+    <div class="map-toolbar">
+      <label for="default-travel-mode">Default mode</label>
+      <select id="default-travel-mode" (change)="changeDefaultMode($event)">
+        @for (mode of modes; track mode) {
+          <option [value]="mode" [selected]="mapStore.defaultMode() === mode">{{ mode }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (mapStore.pickMode()) {
+    <div class="pick-banner" role="status">
+      <span>Click on the map to choose coordinates for this activity.</span>
+      <button type="button" (click)="mapStore.setPickMode(false)">Cancel</button>
+    </div>
+  }
+
+  <div class="canvas-frame" [class.pick-cursor]="mapStore.pickMode()">
+    <div
+      #mapCanvas
+      class="google-canvas"
+      [class.hidden]="mapStore.canvasMode() === 'fallback'"
+      aria-label="Interactive Google Map"
+    ></div>
+
+    @if (mapStore.canvasMode() === 'fallback') {
+      @let proj = svgProjection();
+      <svg
+        class="fallback-svg"
+        viewBox="0 0 560 320"
+        role="img"
+        aria-label="Route schematic map"
+        (click)="handleSvgClick($event)"
+      >
+        @for (leg of proj.legs; track leg.key) {
+          <polyline
+            [attr.points]="leg.points"
+            fill="none"
+            stroke="#194e36"
+            stroke-width="3"
+            [attr.stroke-dasharray]="leg.dashed ? '6 5' : null"
+          />
+        }
+        @for (stop of proj.stops; track stop.id) {
+          <g
+            class="svg-pin"
+            (click)="$event.stopPropagation(); mapStore.selectActivity(stop.id)"
+          >
+            <circle
+              [attr.cx]="stop.x"
+              [attr.cy]="stop.y"
+              [attr.r]="mapStore.activeActivityId() === stop.id ? 16 : 13"
+              [attr.fill]="mapStore.activeActivityId() === stop.id ? '#a85b24' : '#194e36'"
+              stroke="#ffffff"
+              stroke-width="2"
+            />
+            <text
+              [attr.x]="stop.x"
+              [attr.y]="stop.y + 4"
+              text-anchor="middle"
+              fill="#ffffff"
+              font-size="12"
+              font-weight="700"
+            >
+              {{ stop.stopNumber }}
+            </text>
+          </g>
+        }
+        @if (proj.picked; as picked) {
+          <circle
+            [attr.cx]="picked.x"
+            [attr.cy]="picked.y"
+            r="11"
+            fill="#a85b24"
+            stroke="#ffffff"
+            stroke-width="2"
+          />
+        }
+      </svg>
+      <p class="fallback-caption">
+        Schematic route view · {{ mapStore.fallbackReason() ?? 'Offline preview' }}
+      </p>
+    }
+  </div>
+</section>

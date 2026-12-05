@@ -1,0 +1,45 @@
+:root {
+  --bg-canvas: #f5f7f3;
+  --bg-surface: #ffffff;
+  --bg-subtle: #e5eee7;
+  --bg-hover: #e8f0eb;
+  --ink: #18382a;
+  --ink-muted: #52645c;
+  --brand: #194e36;
+  --brand-hover: #103a27;
+  --border-subtle: #dbe3dd;
+  --border-control: #a6b9ad;
+  --focus-ring: #a85b24;
+  --danger-ink: #912b1d;
+  --danger-border: #a22b20;
+  --danger-bg: #ffe5df;
+  --warning-ink: #6e470b;
+  --warning-border: #9b6a20;
+  --warning-bg: #fff3d8;
+  --radius-surface: 12px;
+  --radius-banner: 8px;
+  --radius-button: 8px;
+  --radius-input: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg-canvas);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}

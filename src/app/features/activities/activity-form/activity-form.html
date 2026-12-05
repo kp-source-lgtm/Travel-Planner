@@ -1,0 +1,189 @@
+<section aria-labelledby="activity-form-heading">
+  <h3 id="activity-form-heading">{{ context().activity ? 'Edit activity' : 'Add an activity' }}</h3>
+  <p class="destination">For {{ context().dayTitle }} · {{ context().date }}</p>
+  <form
+    [formGroup]="form"
+    (ngSubmit)="submit()"
+    (input)="changed()"
+    (change)="changed()"
+    novalidate
+    [attr.aria-busy]="busy()"
+  >
+    <fieldset [disabled]="busy()">
+      <div class="fields">
+        <div class="field title-field">
+          <label for="activity-title">Title</label>
+          <input
+            id="activity-title"
+            formControlName="title"
+            maxlength="200"
+            required
+            placeholder="e.g. Coffee in Asakusa"
+            [attr.aria-invalid]="invalid('title')"
+            [attr.aria-describedby]="invalid('title') ? 'title-error' : null"
+          />
+          @if (invalid('title')) {
+            <p class="error" id="title-error">Enter a title between 1 and 200 characters.</p>
+          }
+        </div>
+        <div class="field">
+          <label for="activity-time">Local time</label>
+          <input
+            id="activity-time"
+            type="time"
+            formControlName="time"
+            required
+            [attr.aria-invalid]="invalid('time')"
+            [attr.aria-describedby]="invalid('time') ? 'time-error' : null"
+          />
+          @if (invalid('time')) {
+            <p class="error" id="time-error">Enter a valid time, such as 10:00.</p>
+          }
+        </div>
+        <div class="field">
+          <label for="activity-category">Category</label>
+          <select
+            id="activity-category"
+            formControlName="category"
+            required
+            [attr.aria-invalid]="invalid('category')"
+            [attr.aria-describedby]="invalid('category') ? 'category-error' : null"
+          >
+            @for (category of categories; track category) {
+              <option [value]="category">{{ category }}</option>
+            }
+          </select>
+          @if (invalid('category')) {
+            <p class="error" id="category-error">Choose an activity category.</p>
+          }
+        </div>
+        <div class="field">
+          <label for="activity-cost">Cost ({{ context().currency }})</label>
+          <input
+            id="activity-cost"
+            type="text"
+            inputmode="decimal"
+            formControlName="cost"
+            required
+            placeholder="0"
+            [attr.aria-invalid]="invalid('cost')"
+            aria-describedby="cost-help cost-error"
+          />
+          <p id="cost-help" class="hint">
+            @if (context().currency === 'JPY') {
+              Enter whole yen. Use 0 for a free activity.
+            } @else {
+              Use up to 2 decimal places, e.g. 15.50. Use 0 for free.
+            }
+          </p>
+          <p id="cost-error" class="error">
+            @if (invalid('cost')) {
+              Enter a non-negative amount in the format above, within the supported limit.
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="extras-grid" [formGroup]="extras">
+        <div class="field location-field">
+          <div class="label-row">
+            <label for="activity-place">Location (optional)</label>
+            <div class="inline-tools">
+              <button
+                type="button"
+                class="link-btn"
+                [attr.aria-pressed]="pickMode()"
+                (click)="togglePickMode()"
+              >
+                {{ pickMode() ? 'Cancel map pick' : 'Pick on map' }}
+              </button>
+              @if (
+                extras.controls.placeName.value ||
+                extras.controls.latitude.value ||
+                extras.controls.longitude.value
+              ) {
+                <button type="button" class="link-btn" (click)="clearLocation()">Clear</button>
+              }
+            </div>
+          </div>
+          <input
+            id="activity-place"
+            formControlName="placeName"
+            maxlength="200"
+            autocomplete="off"
+            placeholder="Search a place or enter a venue name"
+            (input)="onPlaceInput($event)"
+          />
+          @if (placeSuggestions().length > 0) {
+            <ul class="suggestions" role="listbox" aria-label="Suggested places">
+              @for (item of placeSuggestions(); track item.placeId ?? item.name) {
+                <li>
+                  <button type="button" class="suggestion-btn" (click)="chooseSuggestion(item)">
+                    <strong>{{ item.name }}</strong>
+                    @if (item.address) {
+                      <span>{{ item.address }}</span>
+                    }
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else if (searchingPlaces()) {
+            <p class="hint">Searching places…</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="activity-lat">Latitude</label>
+          <input
+            id="activity-lat"
+            formControlName="latitude"
+            inputmode="decimal"
+            placeholder="e.g. 35.7148"
+          />
+        </div>
+        <div class="field">
+          <label for="activity-lng">Longitude</label>
+          <input
+            id="activity-lng"
+            formControlName="longitude"
+            inputmode="decimal"
+            placeholder="e.g. 139.7967"
+          />
+        </div>
+        <div class="field">
+          <label for="activity-travel-mode">Travel to next stop</label>
+          <select id="activity-travel-mode" formControlName="travelMode">
+            <option value="">Use day default</option>
+            @for (mode of travelModes; track mode) {
+              <option [value]="mode">{{ mode }}</option>
+            }
+          </select>
+        </div>
+
+        @if (coordError()) {
+          <p class="error title-field" role="alert">{{ coordError() }}</p>
+        }
+
+        <div class="field title-field">
+          <label for="activity-notes">Notes (optional)</label>
+          <input
+            id="activity-notes"
+            formControlName="notes"
+            maxlength="5000"
+            placeholder="Booking reference, platform, or tips"
+          />
+        </div>
+      </div>
+
+      <button type="submit" class="submit-btn">
+        {{ busy() ? 'Saving…' : context().activity ? 'Save changes' : 'Add activity' }}
+      </button>
+      @if (context().activity) {
+        <button type="button" class="secondary" (click)="cancelled.emit()">Cancel edit</button>
+      }
+    </fieldset>
+    @if (saveError()) {
+      <p class="error" role="alert">{{ saveError() }}</p>
+    }
+  </form>
+</section>

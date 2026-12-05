@@ -1,0 +1,156 @@
+<main>
+  @if (loadError(); as error) {
+    <section role="alert">
+      <h1>Unable to load this trip</h1>
+      <p>{{ error }}</p>
+      <button type="button" (click)="request({ kind: 'reload' })">Retry loading</button>
+    </section>
+  } @else if (store.trip(); as trip) {
+    <header>
+      <div>
+        <h1>{{ trip.title }}</h1>
+        <p>{{ trip.destination }} · {{ trip.timeZone }}</p>
+      </div>
+      @if (trip.id === 'tokyo-demo') {
+        <button type="button" [disabled]="store.saving()" (click)="request({ kind: 'reset' })">
+          Reset demo
+        </button>
+      }
+    </header>
+    <app-budget-summary
+      [budgetMinor]="trip.budgetMinor"
+      [summary]="store.budget()"
+      [currency]="trip.currency"
+    />
+    @if (saveError(); as error) {
+      <div class="error-banner" role="alert">
+        <p>{{ error.message }}</p>
+        @if (error.code === 'conflict') {
+          <button type="button" (click)="request({ kind: 'reload' })">Reload saved trip</button>
+        }
+      </div>
+    }
+    @if (pendingAction()) {
+      <section class="confirmation" role="alert" aria-label="Confirm action">
+        <p>{{ confirmation() }}</p>
+        <button type="button" (click)="confirmAction()">Continue</button>
+        <button type="button" (click)="pendingAction.set(null)">Keep working</button>
+      </section>
+    }
+    <nav aria-label="Itinerary days">
+      @for (day of trip.days; track day.id; let index = $index) {
+        <button
+          type="button"
+          [disabled]="store.saving() || !!pendingAction()"
+          [attr.aria-pressed]="store.selectedDayId() === day.id"
+          (click)="request({ kind: 'day', id: day.id })"
+        >
+          Day {{ index + 1 }}
+        </button>
+      }
+    </nav>
+    @if (store.selectedDay(); as day) {
+      @let dayActivities = store.activitiesForSelectedDay();
+      @let stops = mapStore.stopNumbers();
+      @let legs = mapStore.legAfterActivity();
+      <div class="day-workspace">
+        <div class="itinerary-column">
+          <section aria-labelledby="day-heading">
+            <div class="day-heading-row">
+              <h2 id="day-heading">{{ day.title }}</h2>
+              <time class="day-date" [attr.datetime]="day.date">{{ day.date }}</time>
+            </div>
+            <div class="activities">
+              @for (
+                activity of dayActivities;
+                track activity.id;
+                let idx = $index;
+                let count = $count
+              ) {
+                <app-activity-card
+                  [activity]="activity"
+                  [currency]="trip.currency"
+                  [disabled]="store.saving() || !!pendingAction()"
+                  [stopNumber]="stops.get(activity.id) ?? null"
+                  [active]="mapStore.activeActivityId() === activity.id"
+                  [canMoveUp]="idx > 0"
+                  [canMoveDown]="idx + 1 < count"
+                  (edit)="request({ kind: 'edit', activity: $event })"
+                  (remove)="request({ kind: 'delete', activity: $event })"
+                  (focusStop)="mapStore.selectActivity($event.id)"
+                  (moveUp)="moveOffset($event, -1)"
+                  (moveDown)="moveOffset($event, 1)"
+                />
+                @if (legs.get(activity.id); as legInfo) {
+                  <div class="leg-connector" [class.leg-conflict]="!!legInfo.conflict">
+                    <span class="leg-metrics">
+                      ↓ {{ formatDuration(legInfo.leg.durationSeconds) }} ·
+                      {{ formatDistance(legInfo.leg.distanceMeters)
+                      }}{{ legInfo.leg.estimated ? ' (est.)' : '' }}
+                    </span>
+                    <select
+                      class="leg-mode-select"
+                      [disabled]="store.saving() || !!pendingAction()"
+                      [attr.aria-label]="'Travel mode after ' + activity.title"
+                      (change)="changeLegMode(activity, $event)"
+                    >
+                      <option value="" [selected]="!activity.travelMode">
+                        Default ({{ mapStore.defaultMode() }})
+                      </option>
+                      @for (mode of travelModes; track mode) {
+                        <option [value]="mode" [selected]="activity.travelMode === mode">
+                          {{ mode }}
+                        </option>
+                      }
+                    </select>
+                    @if (legInfo.conflict; as conflict) {
+                      <span class="conflict-note" role="status">
+                        Gap is {{ formatDuration(conflict.availableSeconds) }}; needs
+                        {{ formatDuration(conflict.requiredSeconds) }}
+                      </span>
+                    }
+                  </div>
+                }
+              } @empty {
+                <p class="empty">No activities planned for this day yet.</p>
+              }
+            </div>
+          </section>
+          @if (context(); as context) {
+            <app-activity-form
+              [context]="context"
+              [busy]="store.saving() || !!pendingAction()"
+              [saveError]="formError()"
+              [completed]="completed()"
+              [placeSuggestions]="mapStore.suggestions()"
+              [searchingPlaces]="mapStore.searchingPlaces()"
+              [pickMode]="mapStore.pickMode()"
+              [pickedCoordinates]="mapStore.pickedCoordinates()"
+              [resolvedPlace]="resolvedPlace()"
+              (submitted)="submit($event)"
+              (dirtyChange)="dirty.set($event)"
+              (cancelled)="request({ kind: 'cancel' })"
+              (placeSearch)="onPlaceSearch($event)"
+              (suggestionSelected)="onSuggestionSelected($event)"
+              (pickModeChange)="mapStore.setPickMode($event)"
+            />
+          }
+        </div>
+        <aside class="map-column">
+          <app-trip-map />
+        </aside>
+      </div>
+    } @else {
+      <p class="empty">This trip has no itinerary days yet. Add days before planning activities.</p>
+    }
+    <p class="status" role="status">{{ store.saving() ? 'Saving changes…' : notice() }}</p>
+    <footer>
+      Saved locally in this browser.
+      @if (trip.id === 'tokyo-demo') {
+        Sample costs are illustrative.
+      }
+    </footer>
+  } @else {
+    <p role="status">Loading your trip…</p>
+  }
+</main>

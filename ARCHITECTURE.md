@@ -1,0 +1,134 @@
+# Travel planner architecture
+
+## Objective and implemented plan
+
+The foundation should make new features additive, keep invalid data out of application state, and remain understandable for someone learning Angular.
+
+1. Extract framework-independent domain types, validation, money helpers, immutable commands, and selectors.
+2. Separate async persistence behind a repository with schema versions and revision checks.
+3. Scope state to each trip page and model loading/saving/failure explicitly.
+4. Decouple forms from the store; split the page into focused components.
+5. Establish ordering, empty-trip, date-change, currency, and draft-loss policies.
+6. Enable stronger compiler checks and protect boundaries with automated checks.
+7. Test domain rules, storage failure modes, async races, and real UI interactions.
+
+## Dependency direction
+
+```mermaid
+flowchart TD
+  Page[TripPage] --> State[TripStore]
+  Page --> MapState[TripMapStore]
+  Page --> UI[ActivityForm / ActivityCard / BudgetSummary / TripMap]
+  State --> Contract[TripRepository contract]
+  State --> Domain[Domain commands, selectors, and route model]
+  MapState --> State
+  MapState --> MapPorts[PlaceGateway / RouteGateway / MapCanvasGateway]
+  MapState --> Domain
+  Local[LocalTripRepository] --> Contract
+  Local --> Domain
+  Google[Google Maps JS SDK adapters] --> MapPorts
+  Google --> Domain
+  UI --> Domain
+  App[Application configuration] --> Local
+  App --> Google
+```
+
+> Companion living documents: [docs/DESIGN_CLASS_DIAGRAM.md](./docs/DESIGN_CLASS_DIAGRAM.md) (UML class diagrams across all layers) and [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) (traceable FR & NFR catalog).
+
+The domain imports no Angular or storage APIs. Presentational activity components do not import the store or repository. The state layer does not import the demo or feature components. Application configuration wires the demo seed and storage adapter.
+
+The architecture script checks static relative imports, type imports, exports, and literal lazy imports, plus cycles. It supports this project's current relative-import convention; update it if introducing path aliases or generated imports.
+
+## Classes versus types
+
+Use interfaces for immutable serializable data: Trip, Activity, ItineraryDay, Place, and command inputs. Use classes where there is behavior/lifecycle: TripStore, LocalTripRepository, and Angular components. Inheritance is limited to the small repository contract.
+
+TripId, DayId, ActivityId, LocalDate, LocalTime, and MinorUnits are branded types. Their constructors validate primitive input; their distinct types prevent accidental mixing of IDs. Runtime decoders are still mandatory for JSON: a cast does not validate data.
+
+ActivityDraft describes add/edit form values. ActivityPatch is an explicit partial update of editable fields. Identity, day and order cannot be changed through an edit patch. Movement has its own command.
+
+Exact optional property types and unchecked-index checks complement strict TypeScript/template checking. Avoid non-null assertions for business state.
+
+## Domain invariants
+
+- IDs are bounded URL-safe strings; IDs are unique within the trip.
+- Days have valid calendar dates in strictly increasing order.
+- Activities reference existing days.
+- Positions are zero-based and contiguous within a day. Movement optionally accepts an insertion position; without one it appends.
+- Replacing itinerary days cannot orphan activities. An empty trip is valid only when it has no activities.
+- Times are destination-local HH:mm, not UTC instants. The trip time zone provides context. Features requiring actual instants or daylight-saving ambiguity resolution need an explicit conversion workflow.
+- One currency per trip. Each amount is an integer minor-unit value between zero and 1,000,000,000,000. Combined totals must remain safe integers.
+- Metadata updates cannot change currency. A future conversion command must explicitly convert both the budget and every activity.
+- Domain entities and nested objects are frozen. Commands return new arrays/objects and preserve unchanged entity references where possible.
+
+parseTrip is the untrusted-data boundary. It reconstructs a clean object, validates fields and cross-entity references, and freezes the result. parseActivity and the primitive validators are shared by commands and UI validation.
+
+## Persistence contract
+
+TripRepository.load(id) returns a StoredTrip or null. save(trip, expectedRevision) returns the authoritative StoredTrip or rejects. null expectedRevision means create-only. A numeric revision means compare-and-save.
+
+Local storage uses one key per trip: travel-planner:trip:<id>. Each record contains schemaVersion: 1, revision, and trip. For a future v2, implement and test an explicit v1-to-v2 migration in decodeStoredTrip; unsupported newer versions must remain untouched.
+
+The local adapter validates reads and writes, reports access/quota failures, and does not overwrite corrupt records. Web Locks serialize cooperating writers where available; revision checks protect against stale snapshots. A server adapter must enforce revisions atomically, for example through ETags. The browser adapter has no cross-device sync, authentication, or unlimited storage.
+
+Successful saves return canonical data to the store. A future server may normalize data; the store must use the returned trip rather than assume the submitted object is authoritative.
+
+## State and concurrency
+
+TripStore is provided at the page component. Loading states are idle/loading/ready/error; save states are idle/saving/error. Only ready state contains a trip and revision. Selected day is nullable and repaired after load or itinerary changes.
+
+Commands are pessimistic: persist first, publish after acknowledgement. The page displays pending state and disables controls; the store independently rejects overlapping writes. Failure preserves the previous snapshot. Load-generation tokens prevent stale load/save responses from replacing a newer active trip.
+
+A failed save returns a typed Result with an error code. UI can distinguish validation, conflict, storage, missing data, and busy operations without parsing messages. On conflict, the page offers reloading; drafts require confirmation before being discarded.
+
+## UI responsibilities
+
+ActivityForm receives explicit day/currency/editing context and emits a validated ActivityDraft. It has no persistence dependency. completed acknowledges success; until then the input remains intact. busy disables submission and saveError displays failure.
+
+TripPage handles orchestration, saving, confirmations, and feedback. It captures day and edit identity before awaiting a save. Dirty drafts are protected on day switches, edit changes, route departure, and browser unload. The browser controls whether its unload warning appears.
+
+ActivityCard and BudgetSummary are display components with typed inputs and outputs. App is a router shell. Trip pages are lazy loaded.
+
+## Performance choices
+
+- OnPush components and stable ID tracking keep rendering focused.
+- Computed selectors cache spending and per-day activity indexes.
+- Day selection uses an indexed lookup and does not rescan/re-sort the whole itinerary or recalculate spending.
+- Money formatters are cached by currency in a pure pipe.
+- Domain commands use immutable updates; unchanged records can retain identity.
+- Full validation and localStorage serialization are O(n) work per saved snapshot. The storage decoder reconstructs canonical objects, so reference sharing is not guaranteed across repository saves.
+- Trip size is bounded. No claim of constant-time writes or benchmark guarantee is made.
+
+Profile a real workload before adding normalized global entity stores, worker threads, or incremental persistence. A large state library is not required for the current scope.
+
+## Adding features
+
+### A new activity field
+
+Extend Activity and ActivityDraft/ActivityPatch, update parseActivity, update the form if editable, and add tests. If required in saved data, add a schema migration. Optional fields need a documented default/absence meaning.
+
+### Drag and drop
+
+Call store.moveActivity(activityId, destinationDayId, insertionIndex). Domain ordering is already explicit. Do not overload scheduled time as a sorting key.
+
+### Trip dates
+
+Build a calendar form that submits DayDraft values to replaceDays. Prompt the user to move/delete activities before removing occupied days. Never silently drop them.
+
+### Backend
+
+Implement TripRepository with HttpClient, decode responses through parseTrip, enforce expectedRevision on the server, and change the DI provider. Preserve operation-state and repository contract tests.
+
+### New trip UI
+
+TripForm emits CreateTripInput to CreateTripPage. TripCatalog generates a new TripId, calls the pure createTrip factory, saves with expectedRevision null, and returns the saved ID for navigation. The domain generates inclusive calendar dates with UTC date arithmetic so daylight-saving changes cannot skip or duplicate days. New trips have no activities.
+
+The repository list method returns validated TripSummary entries plus an unreadable-record count. The local adapter enumerates per-trip keys without maintaining a second index that could drift out of sync. Invalid records are preserved and reported while valid trips remain accessible. TripListPage is the default home page; the demo is optional. Listing currently validates full snapshots, so a server adapter should implement a summary endpoint when catalog size warrants it.
+
+### Currency conversion
+
+Create a dedicated command with an explicit conversion policy and rate provenance. Re-labeling currency without converting amounts is intentionally unsupported.
+
+## Verification
+
+npm run check runs import-boundary/cycle checks, the production build, and Vitest suites. Tests cover domain invariants and ordering, exact money, readonly data, invalid JSON, schema/revision failures, storage failures, empty trips, stale responses, duplicate saves, and routed add/edit/delete and draft protection.
