@@ -47,3 +47,5 @@ Thumbs.db
 /public/maps-config.local.json
 /out
 
+# Local SQLite data
+/data/

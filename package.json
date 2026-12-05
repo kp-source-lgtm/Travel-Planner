@@ -3,12 +3,16 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "concurrently -k -n api,web \"npm:start:api\" \"npm:start:web\"",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "check:architecture": "node scripts/check-architecture.mjs",
-    "check": "npm run check:architecture && npm run build && npm test -- --watch=false"
+    "check": "npm run check:architecture && npm run check:server && npm run build && npm test -- --watch=false && npm run test:server",
+    "start:api": "tsx watch server/main.ts",
+    "start:web": "ng serve",
+    "test:server": "vitest run --config vitest.server.config.ts",
+    "check:server": "tsc --noEmit -p tsconfig.server.json"
   },
   "private": true,
   "packageManager": "npm@11.13.0",
@@ -19,6 +23,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "fastify": "^5.12.8",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -26,9 +31,15 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@types/node": "^24.19.4",
+    "concurrently": "^10.1.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

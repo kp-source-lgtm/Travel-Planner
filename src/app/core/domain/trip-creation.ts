@@ -1,8 +1,8 @@
 import { requireCondition } from './errors';
 import { CurrencyCode, minorUnits } from './money';
-import { DayId, TripId, dayId, immutable, localDate } from './primitives';
+import { DayId, TripId, dayId, immutable, localDate, title, tripId } from './primitives';
 import { Trip } from './trip';
-import { parseTrip } from './trip-validation';
+import { parseTrip, record } from './trip-validation';
 
 export const MAX_TRIP_DAYS = 3660;
 export interface CreateTripInput {
@@ -60,5 +60,36 @@ export function tripSummary(trip: Trip): TripSummary {
     startDate: trip.days[0]?.date ?? null,
     endDate: trip.days.at(-1)?.date ?? null,
     dayCount: trip.days.length,
+  });
+}
+
+/** Validate a catalog projection without requiring the full trip. */
+export function parseTripSummary(value: unknown): TripSummary {
+  const item = record(value);
+  const dayCount = item['dayCount'];
+  requireCondition(
+    typeof dayCount === 'number' &&
+      Number.isSafeInteger(dayCount) &&
+      dayCount >= 0 &&
+      dayCount <= MAX_TRIP_DAYS,
+    'Invalid itinerary day count.',
+  );
+
+  const startDate = item['startDate'] === null ? null : localDate(item['startDate']);
+  const endDate = item['endDate'] === null ? null : localDate(item['endDate']);
+  requireCondition(
+    dayCount === 0
+      ? startDate === null && endDate === null
+      : startDate !== null && endDate !== null && startDate <= endDate,
+    'Invalid itinerary date range.',
+  );
+
+  return immutable({
+    id: tripId(item['id']),
+    title: title(item['title']),
+    destination: title(item['destination']),
+    startDate,
+    endDate,
+    dayCount,
   });
 }

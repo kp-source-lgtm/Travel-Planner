@@ -1,15 +1,12 @@
+import { provideHttpClient } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { GoogleMapCanvasAdapter } from './core/data-access/google/google-map-canvas';
 import { GooglePlaceGateway } from './core/data-access/google/google-place-gateway';
 import { GoogleRouteGateway } from './core/data-access/google/google-route-gateway';
-import { LocalTripRepository } from './core/data-access/local-trip-repository';
-import {
-  MapCanvasGateway,
-  PlaceGateway,
-  RouteGateway,
-} from './core/data-access/map-gateways';
+import { HttpTripRepository } from './core/data-access/http-trip-repository';
+import { MapCanvasGateway, PlaceGateway, RouteGateway } from './core/data-access/map-gateways';
 import { TripRepository } from './core/data-access/trip-repository';
 import { TRIP_SEED } from './core/state/trip-store';
 import { createDemoTrip } from './core/data/demo-trip';
@@ -19,7 +16,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    { provide: TripRepository, useClass: LocalTripRepository },
+    provideHttpClient(),
+    { provide: TripRepository, useClass: HttpTripRepository },
     { provide: PlaceGateway, useExisting: GooglePlaceGateway },
     { provide: RouteGateway, useExisting: GoogleRouteGateway },
     { provide: MapCanvasGateway, useExisting: GoogleMapCanvasAdapter },
