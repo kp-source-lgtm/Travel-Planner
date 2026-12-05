@@ -20,6 +20,18 @@ h1 {
 header p {
   margin: 0;
 }
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.danger-outline {
+  color: var(--danger-ink);
+  border-color: var(--danger-border);
+}
+.danger-outline:hover {
+  background: var(--danger-bg);
+}
 .day-workspace {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(480px, 1.25fr);

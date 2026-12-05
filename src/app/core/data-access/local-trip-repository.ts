@@ -10,6 +10,7 @@ export interface StoragePort {
   keys(): readonly string[];
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 export const TRIP_STORAGE = new InjectionToken<StoragePort>('TRIP_STORAGE', {
   providedIn: 'root',
@@ -20,6 +21,7 @@ export const TRIP_STORAGE = new InjectionToken<StoragePort>('TRIP_STORAGE', {
       ).filter((key): key is string => key !== null),
     getItem: (key) => globalThis.localStorage.getItem(key),
     setItem: (key, value) => globalThis.localStorage.setItem(key, value),
+    removeItem: (key) => globalThis.localStorage.removeItem(key),
   }),
 });
 export const storageKey = (id: TripId): string => 'travel-planner:trip:' + id;
@@ -134,5 +136,41 @@ export class LocalTripRepository extends TripRepository {
     // Web Locks serialize writers across tabs where available; revision checks also detect stale writers.
     const locks = globalThis.navigator?.locks;
     return locks ? locks.request(storageKey(validated.id), write) : write();
+  }
+
+  override async delete(id: TripId, expectedRevision?: number): Promise<void> {
+    const validId = tripId(id);
+    const remove = (): void => {
+      try {
+        const key = storageKey(validId);
+        const raw = this.storage.getItem(key);
+        if (raw === null) {
+          throw new AppError('not-found', 'Trip not found.');
+        }
+        const current = decodeStoredTrip(raw);
+        if (current.trip.id !== validId) {
+          throw new AppError('storage', 'Saved trip identity does not match its storage key.');
+        }
+        if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+          throw new AppError(
+            'conflict',
+            'This trip changed elsewhere. Reload it before deleting.',
+          );
+        }
+        this.storage.removeItem(key);
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        throw new AppError(
+          'storage',
+          'Could not delete the trip. Browser storage may be unavailable.',
+        );
+      }
+    };
+    const locks = globalThis.navigator?.locks;
+    if (locks) {
+      await locks.request(storageKey(validId), remove);
+    } else {
+      remove();
+    }
   }
 }

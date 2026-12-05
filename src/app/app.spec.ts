@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { TripPage } from './features/trips/trip-page/trip-page';
@@ -126,5 +126,15 @@ describe('Routed trip page', () => {
     const titles = [...element.querySelectorAll('.activity h3')].map((h) => h.textContent?.trim());
     expect(titles[0]).toBe('Ramen in Asakusa');
     expect(titles[1]).toBe('Visit Senso-ji Temple');
+
+    element.querySelector<HTMLButtonElement>('.danger-outline')!.click();
+    await harness.fixture.whenStable();
+    expect(element.querySelector('.confirmation')?.textContent).toContain(
+      'Delete “Five days in Tokyo”?',
+    );
+    element.querySelector<HTMLButtonElement>('.confirmation button')!.click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/trips');
+    expect(await repository.load(createDemoTrip().id)).toBeNull();
   });
 });

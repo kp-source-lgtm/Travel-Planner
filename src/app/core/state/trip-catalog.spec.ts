@@ -55,4 +55,14 @@ describe('TripCatalog', () => {
     expect(await pending).toMatchObject({ ok: false, error: { code: 'storage' } });
     expect(catalog.creating()).toBe(false);
   });
+  it('deletes a saved trip from storage and updates the catalog listing', async () => {
+    await catalog.create(input);
+    await catalog.load();
+    expect(await catalog.remove(tripId('custom'))).toEqual({ ok: true, value: undefined });
+    expect(catalog.state()).toMatchObject({
+      status: 'ready',
+      listing: { trips: [] },
+    });
+    expect(await repository.load(tripId('custom'))).toBeNull();
+  });
 });

@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TripStore } from '../../../core/state/trip-store';
 import { TripMapStore } from '../../../core/state/trip-map-store';
@@ -29,7 +29,7 @@ import { TripMap } from '../trip-map/trip-map';
 type PageAction =
   | { readonly kind: 'day'; readonly id: DayId }
   | { readonly kind: 'edit' | 'delete'; readonly activity: Activity }
-  | { readonly kind: 'cancel' | 'reset' | 'reload' };
+  | { readonly kind: 'cancel' | 'reset' | 'reload' | 'delete-trip' };
 
 @Component({
   selector: 'app-trip-page',
@@ -43,6 +43,7 @@ export class TripPage {
   readonly store = inject(TripStore);
   readonly mapStore = inject(TripMapStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private currentId: TripId | null = null;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -85,6 +86,10 @@ export class TripPage {
     const action = this.pendingAction();
     const discard = this.dirty() ? ' Your unsaved form changes will be discarded.' : '';
     if (action?.kind === 'delete') return 'Delete “' + action.activity.title + '”?' + discard;
+    if (action?.kind === 'delete-trip') {
+      const name = this.store.trip()?.title ?? 'this trip';
+      return 'Delete “' + name + '”? Saved itinerary data in this browser will be removed.' + discard;
+    }
     if (action?.kind === 'reset')
       return 'Replace this saved trip with the sample Tokyo itinerary?' + discard;
     return 'Continue with this action?' + discard;
@@ -168,7 +173,12 @@ export class TripPage {
 
   request(action: PageAction): void {
     if (this.store.saving()) return;
-    if (this.dirty() || action.kind === 'delete' || action.kind === 'reset')
+    if (
+      this.dirty() ||
+      action.kind === 'delete' ||
+      action.kind === 'reset' ||
+      action.kind === 'delete-trip'
+    )
       this.pendingAction.set(action);
     else void this.perform(action);
   }
@@ -194,6 +204,12 @@ export class TripPage {
     } else if (action.kind === 'reload') {
       this.clearDraft();
       if (this.currentId) await this.store.load(this.currentId);
+    } else if (action.kind === 'delete-trip') {
+      const result = await this.store.deleteTrip();
+      if (result.ok) {
+        this.clearDraft();
+        await this.router.navigate(['/trips']);
+      }
     } else {
       const result =
         action.kind === 'delete'

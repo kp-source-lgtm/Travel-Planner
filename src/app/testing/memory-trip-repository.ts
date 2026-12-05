@@ -26,4 +26,12 @@ export class MemoryTripRepository extends TripRepository {
     this.items.set(trip.id, stored);
     return stored;
   }
+  override async delete(id: TripId, expectedRevision?: number): Promise<void> {
+    const current = this.items.get(id);
+    if (!current) throw new AppError('not-found', 'Trip not found.');
+    if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+      throw new AppError('conflict', 'Reload the trip before deleting.');
+    }
+    this.items.delete(id);
+  }
 }

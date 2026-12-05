@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TripSummary } from '../../../core/domain/trip-creation';
 import { TripCatalog } from '../../../core/state/trip-catalog';
 
 @Component({
@@ -24,21 +25,61 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
             been preserved.
           </p>
         }
+        @if (deleteError(); as error) {
+          <p class="error-banner" role="alert">{{ error }}</p>
+        }
+        @if (pendingDelete(); as target) {
+          <section class="confirmation" role="alert" aria-label="Confirm trip deletion">
+            <p>
+              Delete “{{ target.title }}”? Saved itinerary data in this browser will be removed.
+            </p>
+            <div class="confirm-actions">
+              <button
+                type="button"
+                class="danger-btn"
+                [disabled]="catalog.deleting() !== null"
+                (click)="confirmDelete()"
+              >
+                {{ catalog.deleting() === target.id ? 'Deleting…' : 'Delete trip' }}
+              </button>
+              <button
+                type="button"
+                [disabled]="catalog.deleting() !== null"
+                (click)="pendingDelete.set(null)"
+              >
+                Cancel
+              </button>
+            </div>
+          </section>
+        }
         <div class="trips">
           @for (trip of state.listing.trips; track trip.id) {
-            <a class="trip" [routerLink]="['/trips', trip.id]">
-              <h2>{{ trip.title }}</h2>
-              <p>{{ trip.destination }}</p>
-              <p class="dates">
-                {{ trip.startDate ?? 'No dates yet' }}
-                @if (trip.endDate) {
-                  – {{ trip.endDate }}
-                }
-              </p>
-              <span class="days"
-                >{{ trip.dayCount }} {{ trip.dayCount === 1 ? 'day' : 'days' }}</span
-              >
-            </a>
+            <article class="trip">
+              <a class="trip-link" [routerLink]="['/trips', trip.id]">
+                <h2>{{ trip.title }}</h2>
+                <p>{{ trip.destination }}</p>
+                <p class="dates">
+                  {{ trip.startDate ?? 'No dates yet' }}
+                  @if (trip.endDate) {
+                    – {{ trip.endDate }}
+                  }
+                </p>
+              </a>
+              <div class="card-footer">
+                <span class="days"
+                  >{{ trip.dayCount }} {{ trip.dayCount === 1 ? 'day' : 'days' }}</span
+                >
+                <button
+                  type="button"
+                  class="delete-link"
+                  [disabled]="catalog.deleting() !== null"
+                  [attr.aria-label]="'Delete ' + trip.title"
+                  (click)="requestDelete(trip)"
+                >
+                  Delete
+                </button>
+              </div>
+            </article>
           } @empty {
             <section class="empty">
               <h2>Where would you like to go?</h2>
@@ -46,6 +87,9 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
             </section>
           }
         </div>
+        @if (notice()) {
+          <p class="notice" role="status">{{ notice() }}</p>
+        }
       } @else if (state.status === 'error') {
         <section role="alert">
           <p>{{ state.error.message }}</p>
@@ -61,7 +105,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
   `,
   styles: `
     main {
-      max-width: 1050px;
+      max-width: 1340px;
       margin: auto;
       padding: 40px 24px;
     }
@@ -93,7 +137,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
     }
     .primary {
       background: var(--brand);
-      color: white;
+      color: #fff;
       padding: 12px 20px;
       border-radius: var(--radius-button);
       text-decoration: none;
@@ -109,15 +153,21 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
       gap: 20px;
     }
     .trip {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       padding: 24px;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-surface);
-      text-decoration: none;
-      color: var(--ink);
     }
     .trip:hover {
       border-color: var(--brand);
+    }
+    .trip-link {
+      text-decoration: none;
+      color: var(--ink);
+      display: block;
     }
     .trip p {
       margin: 4px 0;
@@ -125,12 +175,47 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
     .dates {
       font-variant-numeric: tabular-nums;
     }
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+    }
     .days {
-      display: block;
-      margin-top: 16px;
       font-size: 0.875rem;
       color: var(--ink-muted);
       font-variant-numeric: tabular-nums;
+    }
+    .delete-link {
+      padding: 2px 0;
+      border: 0;
+      background: transparent;
+      color: var(--danger-ink);
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .delete-link:hover {
+      text-decoration: underline;
+    }
+    .confirmation {
+      padding: 18px 20px;
+      margin-bottom: 24px;
+      background: var(--bg-surface);
+      border: 1px solid var(--warning-border);
+      border-radius: var(--radius-banner);
+    }
+    .confirmation p {
+      margin: 0 0 12px;
+      color: var(--ink);
+    }
+    .confirm-actions {
+      display: flex;
+      gap: 12px;
     }
     .empty {
       padding: 24px 0;
@@ -145,19 +230,36 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
       color: var(--ink);
       border-radius: var(--radius-banner);
     }
+    .error-banner {
+      padding: 14px 16px;
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+      border-radius: var(--radius-banner);
+    }
+    .notice {
+      margin-top: 18px;
+      color: var(--brand);
+    }
     footer {
       margin-top: 32px;
       color: var(--ink-muted);
       font-size: 0.9rem;
     }
     button {
-      padding: 10px 18px;
+      padding: 9px 16px;
       border-radius: var(--radius-button);
       border: 1px solid var(--border-control);
       background: var(--bg-surface);
       color: var(--ink);
       font: inherit;
+      font-weight: 500;
       cursor: pointer;
+    }
+    .danger-btn {
+      background: var(--danger-border);
+      border-color: var(--danger-border);
+      color: #fff;
+      font-weight: 600;
     }
     @media (max-width: 600px) {
       header {
@@ -169,7 +271,30 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
 })
 export class TripListPage {
   readonly catalog = inject(TripCatalog);
+  readonly pendingDelete = signal<TripSummary | null>(null);
+  readonly deleteError = signal<string | null>(null);
+  readonly notice = signal<string | null>(null);
+
   constructor() {
     void this.catalog.load();
+  }
+
+  requestDelete(trip: TripSummary): void {
+    this.deleteError.set(null);
+    this.notice.set(null);
+    this.pendingDelete.set(trip);
+  }
+
+  async confirmDelete(): Promise<void> {
+    const target = this.pendingDelete();
+    if (!target) return;
+    this.deleteError.set(null);
+    const result = await this.catalog.remove(target.id);
+    if (result.ok) {
+      this.pendingDelete.set(null);
+      this.notice.set(`Deleted “${target.title}”.`);
+    } else {
+      this.deleteError.set(result.error.message);
+    }
   }
 }

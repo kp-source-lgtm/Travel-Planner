@@ -24,6 +24,9 @@ describe('LocalTripRepository', () => {
             setItem: (key: string, value: string) => {
               storage.set(key, value);
             },
+            removeItem: (key: string) => {
+              storage.delete(key);
+            },
           },
         },
       ],
@@ -109,5 +112,20 @@ describe('LocalTripRepository', () => {
     expect(() =>
       decodeStoredTrip(JSON.stringify({ schemaVersion: 1, revision: -1, trip })),
     ).toThrow();
+  });
+
+  it('deletes saved trips and enforces expectedRevision while preserving corrupt records', async () => {
+    const demo = createDemoTrip();
+    await repository.save(demo, null);
+    await expect(repository.delete(demo.id, 99)).rejects.toMatchObject({ code: 'conflict' });
+    expect(await repository.load(demo.id)).not.toBeNull();
+
+    await repository.delete(demo.id, 1);
+    expect(await repository.load(demo.id)).toBeNull();
+    await expect(repository.delete(demo.id)).rejects.toMatchObject({ code: 'not-found' });
+
+    storage.set(storageKey(demo.id), '{broken');
+    await expect(repository.delete(demo.id)).rejects.toMatchObject({ code: 'storage' });
+    expect(storage.get(storageKey(demo.id))).toBe('{broken');
   });
 });

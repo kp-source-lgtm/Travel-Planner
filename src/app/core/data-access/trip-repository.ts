@@ -16,4 +16,5 @@ export abstract class TripRepository {
   abstract list(): Promise<TripListing>;
   abstract load(id: TripId): Promise<StoredTrip | null>;
   abstract save(trip: Trip, expectedRevision: number | null): Promise<StoredTrip>;
+  abstract delete(id: TripId, expectedRevision?: number): Promise<void>;
 }
