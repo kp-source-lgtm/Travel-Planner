@@ -14,6 +14,7 @@ const STATUS: Readonly<Record<ErrorCode, number>> = {
   storage: 500,
   'unsupported-version': 500,
   busy: 503,
+  unauthenticated: 401,
 };
 
 export interface AppOptions {

@@ -1,5 +1,11 @@
 export type ErrorCode =
-  'validation' | 'not-found' | 'conflict' | 'storage' | 'unsupported-version' | 'busy';
+  | 'validation'
+  | 'not-found'
+  | 'conflict'
+  | 'storage'
+  | 'unsupported-version'
+  | 'busy'
+  | 'unauthenticated';
 
 export class AppError extends Error {
   constructor(
