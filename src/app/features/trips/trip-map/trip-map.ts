@@ -34,9 +34,9 @@ interface SvgProjection {
   readonly toCoordinates: (svgX: number, svgY: number) => { latitude: number; longitude: number };
 }
 
-const SVG_W = 560;
-const SVG_H = 320;
-const SVG_PAD = 44;
+const SVG_W = 640;
+const SVG_H = 480;
+const SVG_PAD = 48;
 
 @Component({
   selector: 'app-trip-map',
@@ -68,15 +68,16 @@ export class TripMap {
   readonly svgProjection = computed<SvgProjection>(() => {
     const route = this.mapStore.dayRoute();
     const stops = route?.stops ?? [];
-    const picked = this.mapStore.pickedCoordinates();
+    const picked = this.mapStore.pickedCoordinates() ?? this.mapStore.focusCoordinates();
+    const fallbackCenter = this.mapStore.defaultCenter();
     const allCoords = [
       ...stops.map((s) => s.place.coordinates),
       ...(route?.legs.flatMap((leg) => leg.path) ?? []),
       ...(picked ? [picked] : []),
     ];
 
-    const centerLat = allCoords[0]?.latitude ?? 35.6812;
-    const centerLng = allCoords[0]?.longitude ?? 139.7671;
+    const centerLat = allCoords[0]?.latitude ?? fallbackCenter?.latitude ?? 35.6812;
+    const centerLng = allCoords[0]?.longitude ?? fallbackCenter?.longitude ?? 139.7671;
     let minLat = centerLat - 0.02;
     let maxLat = centerLat + 0.02;
     let minLng = centerLng - 0.02;

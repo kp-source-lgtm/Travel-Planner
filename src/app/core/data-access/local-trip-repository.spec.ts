@@ -24,6 +24,9 @@ describe('LocalTripRepository', () => {
             setItem: (key: string, value: string) => {
               storage.set(key, value);
             },
+            removeItem: (key: string) => {
+              storage.delete(key);
+            },
           },
         },
       ],
@@ -48,7 +51,7 @@ describe('LocalTripRepository', () => {
     storage.set('unrelated-setting', 'value');
     storage.set('travel-planner:trip:broken', '{broken');
     const listing = await repository.list();
-    expect(listing.trips.map((trip) => trip.id)).toEqual(['tokyo-demo']);
+    expect(listing.trips).toMatchObject([{ id: 'tokyo-demo', revision: 1 }]);
     expect(listing.unreadableCount).toBe(1);
     expect(storage.get('travel-planner:trip:broken')).toBe('{broken');
   });
@@ -92,10 +95,7 @@ describe('LocalTripRepository', () => {
 
   it('rejects wrong identities and invalid envelopes and migrates v1 records on save', async () => {
     const trip = createDemoTrip();
-    storage.set(
-      storageKey(trip.id),
-      JSON.stringify({ schemaVersion: 1, revision: 1, trip }),
-    );
+    storage.set(storageKey(trip.id), JSON.stringify({ schemaVersion: 1, revision: 1, trip }));
     const migrated = await repository.load(trip.id);
     expect(migrated?.revision).toBe(1);
     expect((await repository.save(trip, 1)).revision).toBe(2);
@@ -109,5 +109,20 @@ describe('LocalTripRepository', () => {
     expect(() =>
       decodeStoredTrip(JSON.stringify({ schemaVersion: 1, revision: -1, trip })),
     ).toThrow();
+  });
+
+  it('deletes saved trips and enforces expectedRevision while preserving corrupt records', async () => {
+    const demo = createDemoTrip();
+    await repository.save(demo, null);
+    await expect(repository.delete(demo.id, 99)).rejects.toMatchObject({ code: 'conflict' });
+    expect(await repository.load(demo.id)).not.toBeNull();
+
+    await repository.delete(demo.id, 1);
+    expect(await repository.load(demo.id)).toBeNull();
+    await expect(repository.delete(demo.id)).rejects.toMatchObject({ code: 'not-found' });
+
+    storage.set(storageKey(demo.id), '{broken');
+    await expect(repository.delete(demo.id)).rejects.toMatchObject({ code: 'storage' });
+    expect(storage.get(storageKey(demo.id))).toBe('{broken');
   });
 });

@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Codex develops on Windows and Claude on Linux, so both are checked on every push.
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Architecture boundaries, server type check, production build, frontend and server tests.
+      - run: npm run check
+      # Turns on once the one-time formatting commit adds the script (COMPLETION_PLAN §3.1).
+      - name: Formatting
+        if: ${{ hashFiles('.github/format-check-enabled') != '' }}
+        run: npm run format:check
+
+  e2e:
+    name: e2e
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect the Playwright suite
+        id: suite
+        shell: bash
+        run: |
+          if [ -f playwright.config.ts ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No Playwright suite yet (COMPLETION_PLAN §3, G5); skipping end-to-end tests." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.suite.outputs.present == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.suite.outputs.present == 'true'
+        run: npm ci
+      - name: Cache Playwright browsers
+        if: steps.suite.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.suite.outputs.present == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        if: steps.suite.outputs.present == 'true'
+        run: npm run e2e
+      - name: Failure summary
+        if: always() && steps.suite.outputs.present == 'true' && hashFiles('scripts/e2e-summary.mjs') != ''
+        run: node scripts/e2e-summary.mjs
+      - name: Upload report and traces
+        if: failure() && steps.suite.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

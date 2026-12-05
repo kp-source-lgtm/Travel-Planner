@@ -1,3 +1,4 @@
+import { signedInAuthProvider } from '../../../testing/signed-in-auth';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -14,6 +15,7 @@ describe('custom trip workflow with persistent storage', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter(routes),
+          signedInAuthProvider,
           { provide: TripRepository, useClass: LocalTripRepository },
           { provide: TRIP_ID_FACTORY, useValue: () => tripId('rome-holiday') },
           {
@@ -23,6 +25,9 @@ describe('custom trip workflow with persistent storage', () => {
               getItem: (key: string) => data.get(key) ?? null,
               setItem: (key: string, value: string) => {
                 data.set(key, value);
+              },
+              removeItem: (key: string) => {
+                data.delete(key);
               },
             },
           },
@@ -66,5 +71,19 @@ describe('custom trip workflow with persistent storage', () => {
       harness.routeNativeElement?.querySelector('[href="/trips/rome-holiday"]')?.textContent,
     ).toContain('Rome holiday');
     expect(data.has('travel-planner:trip:tokyo-demo')).toBe(false);
+
+    harness.routeNativeElement
+      ?.querySelector<HTMLButtonElement>('[aria-label="Delete Rome holiday"]')
+      ?.click();
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement?.querySelector('.confirmation')?.textContent).toContain(
+      'Delete “Rome holiday”?',
+    );
+    harness.routeNativeElement
+      ?.querySelector<HTMLButtonElement>('.confirmation .danger-btn')
+      ?.click();
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement?.querySelector('[href="/trips/rome-holiday"]')).toBeNull();
+    expect(data.has('travel-planner:trip:rome-holiday')).toBe(false);
   });
 });

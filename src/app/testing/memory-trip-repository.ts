@@ -10,7 +10,7 @@ export class MemoryTripRepository extends TripRepository {
   override async list(): Promise<TripListing> {
     return {
       trips: [...this.items.values()]
-        .map((item) => tripSummary(item.trip))
+        .map((item) => ({ ...tripSummary(item.trip), revision: item.revision }))
         .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)),
       unreadableCount: 0,
     };
@@ -25,5 +25,13 @@ export class MemoryTripRepository extends TripRepository {
     const stored = { trip: parseTrip(trip), revision: (current?.revision ?? 0) + 1 };
     this.items.set(trip.id, stored);
     return stored;
+  }
+  override async delete(id: TripId, expectedRevision?: number): Promise<void> {
+    const current = this.items.get(id);
+    if (!current) throw new AppError('not-found', 'Trip not found.');
+    if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+      throw new AppError('conflict', 'Reload the trip before deleting.');
+    }
+    this.items.delete(id);
   }
 }

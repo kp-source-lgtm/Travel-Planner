@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { CITY_DIRECTORY } from '../../domain/location-directory';
 import { immutable } from '../../domain/primitives';
 import { Coordinates, Place } from '../../domain/trip';
 import { parsePlace } from '../../domain/trip-validation';
@@ -54,7 +55,9 @@ export class GooglePlaceGateway extends PlaceGateway {
       // Fall through to Maps JS SDK Geocoder when Places (New) is not enabled on the key.
     }
 
-    return this.searchWithGeocoder(trimmed, bias);
+    const geocoded = await this.searchWithGeocoder(trimmed, bias);
+    if (geocoded.length > 0) return geocoded;
+    return this.searchOfflineDirectory(trimmed);
   }
 
   override async resolve(suggestion: PlaceSuggestion): Promise<Place> {
@@ -173,5 +176,25 @@ export class GooglePlaceGateway extends PlaceGateway {
     } catch {
       return null;
     }
+  }
+
+  private searchOfflineDirectory(query: string): readonly PlaceSuggestion[] {
+    const needle = query.trim().toLowerCase();
+    return immutable(
+      CITY_DIRECTORY.filter(
+        (entry) =>
+          entry.city.toLowerCase().includes(needle) ||
+          entry.country.toLowerCase().includes(needle) ||
+          (entry.aliases?.some((alias) => alias.includes(needle)) ?? false),
+      )
+        .slice(0, 5)
+        .map((entry) =>
+          immutable({
+            name: entry.city,
+            address: `${entry.city}, ${entry.country}`,
+            coordinates: entry.coordinates,
+          }),
+        ),
+    );
   }
 }

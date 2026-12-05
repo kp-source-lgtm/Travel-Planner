@@ -15,7 +15,7 @@
           formControlName="title"
           required
           maxlength="200"
-          placeholder="e.g. Summer in Italy"
+          placeholder="e.g. Week in Bangkok"
           [attr.aria-invalid]="invalid('title')"
           aria-describedby="trip-title-error"
         />
@@ -32,7 +32,8 @@
           formControlName="destination"
           required
           maxlength="200"
-          placeholder="e.g. Rome, Italy"
+          placeholder="e.g. Bangkok, Thailand"
+          (input)="onDestinationInput()"
           [attr.aria-invalid]="invalid('destination')"
           aria-describedby="trip-destination-error"
         />
@@ -126,34 +127,61 @@
           }
         </p>
       </div>
-      <div class="field wide">
+      <div class="field wide tz-field">
         <label for="trip-time-zone">Destination time zone</label>
         <input
           id="trip-time-zone"
           formControlName="timeZone"
-          list="time-zone-options"
+          autocomplete="off"
           required
           maxlength="100"
+          placeholder="Search city, country, or GMT offset (e.g. Bangkok, Thailand, GMT +7)"
+          [attr.aria-expanded]="zoneDropdownOpen()"
+          aria-controls="time-zone-listbox"
           [attr.aria-invalid]="invalid('timeZone')"
           aria-describedby="zone-hint trip-zone-error"
+          (focus)="onZoneFocus()"
+          (input)="onZoneInput($event)"
+          (blur)="onZoneBlur()"
         />
-        <datalist id="time-zone-options">
-          @for (zone of timeZones; track zone) {
-            <option [value]="zone"></option>
-          }
-        </datalist>
+        @if (zoneDropdownOpen() && matchingTimeZones().length > 0) {
+          <ul id="time-zone-listbox" class="tz-options" role="listbox" aria-label="Time zones">
+            @for (option of matchingTimeZones(); track option.id) {
+              <li>
+                <button
+                  type="button"
+                  class="tz-option-btn"
+                  (mousedown)="$event.preventDefault(); selectTimeZone(option)"
+                >
+                  <span class="tz-offset">{{ option.gmtOffset }}</span>
+                  <span class="tz-place">
+                    {{ option.city }}@if (option.country && option.country !== option.city) {, {{ option.country }}}
+                  </span>
+                  <span class="tz-iana">{{ option.timeZone }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
         <p id="zone-hint" class="hint">
-          Starts with your browser’s time zone. Change it to your destination’s zone, such as
-          Europe/Rome.
+          @if (resolvedZoneSummary(); as summary) {
+            Selected: <strong>{{ summary.gmtOffset }}</strong> · {{ summary.city }} ({{
+              summary.timeZone
+            }}). Type any city, country, or offset to change.
+          } @else {
+            Search by city, country, or GMT offset, such as Bangkok, Sydney, Italy, or GMT +7.
+          }
         </p>
         <p id="trip-zone-error" class="error">
           @if (invalid('timeZone')) {
-            Enter a valid time zone, such as Europe/Rome.
+            Choose a valid city, country, GMT offset, or time zone (such as Bangkok or Europe/Rome).
           }
         </p>
       </div>
     </div>
-    <button type="submit">{{ busy() ? 'Creating trip…' : 'Create trip' }}</button>
+    <button type="submit" class="submit-btn">
+      {{ busy() ? 'Creating trip…' : 'Create trip' }}
+    </button>
   </fieldset>
   @if (saveError()) {
     <p class="error" role="alert">{{ saveError() }}</p>

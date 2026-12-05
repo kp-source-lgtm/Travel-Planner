@@ -9,13 +9,25 @@
     <header>
       <div>
         <h1>{{ trip.title }}</h1>
-        <p>{{ trip.destination }} · {{ trip.timeZone }}</p>
+        <p>
+          {{ trip.destination }} · {{ formatGmtOffset(trip.timeZone).label }} ({{ trip.timeZone }})
+        </p>
       </div>
-      @if (trip.id === 'tokyo-demo') {
-        <button type="button" [disabled]="store.saving()" (click)="request({ kind: 'reset' })">
-          Reset demo
+      <div class="header-actions">
+        @if (trip.id === 'tokyo-demo') {
+          <button type="button" [disabled]="store.saving()" (click)="request({ kind: 'reset' })">
+            Reset demo
+          </button>
+        }
+        <button
+          type="button"
+          class="danger-outline"
+          [disabled]="store.saving()"
+          (click)="request({ kind: 'delete-trip' })"
+        >
+          Delete trip
         </button>
-      }
+      </div>
     </header>
     <app-budget-summary
       [budgetMinor]="trip.budgetMinor"
@@ -144,12 +156,9 @@
       <p class="empty">This trip has no itinerary days yet. Add days before planning activities.</p>
     }
     <p class="status" role="status">{{ store.saving() ? 'Saving changes…' : notice() }}</p>
-    <footer>
-      Saved locally in this browser.
-      @if (trip.id === 'tokyo-demo') {
-        Sample costs are illustrative.
-      }
-    </footer>
+    @if (trip.id === 'tokyo-demo') {
+      <footer>Sample costs are illustrative.</footer>
+    }
   } @else {
     <p role="status">Loading your trip…</p>
   }

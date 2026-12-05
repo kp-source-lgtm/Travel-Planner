@@ -2,7 +2,7 @@
   display: block;
 }
 .app-nav {
-  max-width: 1050px;
+  max-width: 1340px;
   margin: auto;
   padding: 18px 24px;
   display: flex;
@@ -14,6 +14,7 @@
 .app-nav div {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 20px;
 }
 .app-nav a {
@@ -23,4 +24,20 @@
 }
 .app-nav a:hover {
   text-decoration: underline;
+}
+
+.app-nav button {
+  padding: 6px 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-button);
+  background: var(--bg-surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.account-error {
+  max-width: 1340px;
+  margin: 12px auto;
+  padding-inline: 24px;
+  color: var(--danger-ink);
 }

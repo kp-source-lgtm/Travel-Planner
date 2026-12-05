@@ -121,6 +121,33 @@ export class TripStore {
       return seed;
     });
   }
+  async deleteTrip(): Promise<Result> {
+    if (this.saving())
+      return { ok: false, error: { code: 'busy', message: 'A save is already in progress.' } };
+    const state = this.state();
+    if (state.status !== 'ready')
+      return { ok: false, error: { code: 'busy', message: 'Load a trip before making changes.' } };
+    this.saveState.set({ status: 'saving' });
+    const generation = this.loadGeneration;
+    try {
+      await this.repository.delete(state.stored.trip.id, state.stored.revision);
+      if (generation !== this.loadGeneration) {
+        return {
+          ok: false,
+          error: { code: 'conflict', message: 'The active trip changed while deleting.' },
+        };
+      }
+      this.loadState.set({ status: 'idle' });
+      this.saveState.set({ status: 'idle' });
+      this.selection.set(null);
+      return { ok: true, value: undefined };
+    } catch (error) {
+      const issue = failure(error);
+      if (generation !== this.loadGeneration) return { ok: false, error: issue };
+      this.saveState.set({ status: 'error', error: issue });
+      return { ok: false, error: issue };
+    }
+  }
 
   private async change(update: (trip: Trip) => Trip): Promise<Result> {
     if (this.saving())

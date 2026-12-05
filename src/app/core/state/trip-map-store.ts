@@ -14,6 +14,7 @@ import {
   PlaceSuggestion,
   RouteGateway,
 } from '../data-access/map-gateways';
+import { lookupDestinationCoordinates } from '../domain/location-directory';
 import { ActivityId, immutable } from '../domain/primitives';
 import {
   DayRoute,
@@ -44,6 +45,11 @@ export class TripMapStore {
   private readonly activeActivityState = signal<ActivityId | null>(null);
   private readonly pickModeState = signal(false);
   private readonly pickedCoordinatesState = signal<Coordinates | null>(null);
+  private readonly focusCoordinatesState = signal<Coordinates | null>(null);
+  private readonly geocodedDestinationState = signal<{
+    readonly key: string;
+    readonly coordinates: Coordinates;
+  } | null>(null);
   private readonly resolvedLegsState = signal<{
     readonly signature: string;
     readonly legs: readonly RouteLeg[];
@@ -56,17 +62,29 @@ export class TripMapStore {
 
   private routeGeneration = 0;
   private searchGeneration = 0;
+  private destinationGeneration = 0;
   private canvasHandle: MapCanvasHandle | null = null;
 
   readonly defaultMode = this.defaultModeState.asReadonly();
   readonly activeActivityId = this.activeActivityState.asReadonly();
   readonly pickMode = this.pickModeState.asReadonly();
   readonly pickedCoordinates = this.pickedCoordinatesState.asReadonly();
+  readonly focusCoordinates = this.focusCoordinatesState.asReadonly();
   readonly routeLoading = this.routeLoadingState.asReadonly();
   readonly suggestions = this.suggestionsState.asReadonly();
   readonly searchingPlaces = this.searchingState.asReadonly();
   readonly canvasMode = this.canvasModeState.asReadonly();
   readonly fallbackReason = this.fallbackReasonState.asReadonly();
+
+  readonly defaultCenter = computed<Coordinates | null>(() => {
+    const trip = this.tripStore.trip();
+    if (!trip) return null;
+    const directMatch = lookupDestinationCoordinates(trip.destination);
+    if (directMatch) return directMatch;
+    const geocoded = this.geocodedDestinationState();
+    if (geocoded?.key === `${trip.id}:${trip.destination}`) return geocoded.coordinates;
+    return lookupDestinationCoordinates('', trip.timeZone);
+  });
 
   private readonly currentPlan = computed(() => {
     const day = this.tripStore.selectedDay();
@@ -118,10 +136,21 @@ export class TripMapStore {
       activeActivityId: this.activeActivityState(),
       pickMode: this.pickModeState(),
       pickedCoordinates: this.pickedCoordinatesState(),
+      defaultCenter: this.defaultCenter(),
+      focusCoordinates: this.focusCoordinatesState(),
     };
   });
 
   constructor() {
+    effect(() => {
+      const trip = this.tripStore.trip();
+      if (!trip) return;
+      if (lookupDestinationCoordinates(trip.destination)) return;
+      const key = `${trip.id}:${trip.destination}`;
+      if (this.geocodedDestinationState()?.key === key) return;
+      void this.geocodeDestination(key, trip.destination);
+    });
+
     effect(() => {
       const plan = this.currentPlan();
       if (!plan || plan.requests.length === 0) {
@@ -163,11 +192,17 @@ export class TripMapStore {
 
   pickCoordinates(coordinates: Coordinates): void {
     this.pickedCoordinatesState.set(coordinates);
+    this.focusCoordinatesState.set(coordinates);
     this.pickModeState.set(false);
+  }
+
+  previewLocation(coordinates: Coordinates | null): void {
+    this.focusCoordinatesState.set(coordinates);
   }
 
   clearPickedCoordinates(): void {
     this.pickedCoordinatesState.set(null);
+    this.focusCoordinatesState.set(null);
   }
 
   async attachCanvas(container: HTMLElement): Promise<void> {
@@ -207,7 +242,8 @@ export class TripMapStore {
     }
     this.searchingState.set(true);
     try {
-      const bias = this.dayRoute()?.stops[0]?.place.coordinates;
+      const bias =
+        this.dayRoute()?.stops[0]?.place.coordinates ?? this.defaultCenter() ?? undefined;
       const results = await this.placeGateway.search(trimmed, bias);
       if (generation !== this.searchGeneration) return;
       this.suggestionsState.set(results);
@@ -225,6 +261,20 @@ export class TripMapStore {
   resolveSuggestion(suggestion: PlaceSuggestion): Promise<Place> {
     this.clearSuggestions();
     return this.placeGateway.resolve(suggestion);
+  }
+
+  private async geocodeDestination(key: string, destination: string): Promise<void> {
+    const generation = ++this.destinationGeneration;
+    try {
+      const suggestions = await this.placeGateway.search(destination);
+      const top = suggestions[0];
+      if (!top || generation !== this.destinationGeneration) return;
+      const resolved = await this.placeGateway.resolve(top);
+      if (generation !== this.destinationGeneration || !resolved.coordinates) return;
+      this.geocodedDestinationState.set({ key, coordinates: resolved.coordinates });
+    } catch {
+      // Destination geocoding is best-effort; fallback time-zone center remains active.
+    }
   }
 
   private async refreshLegs(
