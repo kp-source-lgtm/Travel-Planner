@@ -98,12 +98,16 @@ describe('account routing', () => {
     const badPassword = firstValueFrom(http.post('/api/auth/login', {})).catch(
       (error: unknown) => error,
     );
-    requests.expectOne('/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const loginRequest = requests.expectOne('/api/auth/login');
+    expect(loginRequest.request.headers.has('X-Expected-User')).toBe(false);
+    loginRequest.flush(null, { status: 401, statusText: 'Unauthorized' });
     await badPassword;
     expect(TestBed.inject(AuthSession).user()).toEqual(user);
 
     const trip = firstValueFrom(http.get('/api/trips')).catch((error: unknown) => error);
-    requests.expectOne('/api/trips').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const tripRequest = requests.expectOne('/api/trips');
+    expect(tripRequest.request.headers.get('X-Expected-User')).toBe(user.id);
+    tripRequest.flush(null, { status: 401, statusText: 'Unauthorized' });
     await trip;
     await harness.fixture.whenStable();
     expect(TestBed.inject(AuthSession).status()).toBe('signed-out');

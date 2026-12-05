@@ -45,8 +45,11 @@ export const tripSessionInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(AuthSession);
   const router = inject(Router);
   const user = session.user();
+  const scopedRequest = user
+    ? request.clone({ setHeaders: { 'X-Expected-User': user.id } })
+    : request;
 
-  return next(request).pipe(
+  return next(scopedRequest).pipe(
     catchError((error: unknown) => {
       if (
         error instanceof HttpErrorResponse &&
