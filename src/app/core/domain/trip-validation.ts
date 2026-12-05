@@ -1,14 +1,7 @@
 import { requireCondition } from './errors';
 import { activityId, dayId, immutable, localDate, localTime, title, tripId } from './primitives';
 import { currencyCode, minorUnits, addMoney } from './money';
-import {
-  Activity,
-  ItineraryDay,
-  Place,
-  Trip,
-  isActivityCategory,
-  isTravelMode,
-} from './trip';
+import { Activity, ItineraryDay, Place, Trip, isActivityCategory, isTravelMode } from './trip';
 
 export function record(value: unknown): Record<string, unknown> {
   requireCondition(

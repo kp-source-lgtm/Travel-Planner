@@ -87,9 +87,7 @@ export function extractDayStops(activities: readonly Activity[]): {
 
 function pointKey(place: LocatedPlace): string {
   if (place.placeId) return 'pid:' + place.placeId;
-  return (
-    place.coordinates.latitude.toFixed(5) + ',' + place.coordinates.longitude.toFixed(5)
-  );
+  return place.coordinates.latitude.toFixed(5) + ',' + place.coordinates.longitude.toFixed(5);
 }
 
 export function legCacheKey(
@@ -137,7 +135,10 @@ export function haversineMeters(origin: Coordinates, destination: Coordinates): 
 }
 
 export function estimateRouteLeg(request: RouteLegRequest): RouteLeg {
-  const straightMeters = haversineMeters(request.origin.coordinates, request.destination.coordinates);
+  const straightMeters = haversineMeters(
+    request.origin.coordinates,
+    request.destination.coordinates,
+  );
   const distanceMeters = Math.round(straightMeters * DETOUR_FACTOR);
   const durationSeconds =
     distanceMeters === 0

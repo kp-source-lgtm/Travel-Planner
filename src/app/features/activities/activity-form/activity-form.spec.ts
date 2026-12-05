@@ -89,7 +89,12 @@ describe('ActivityForm', () => {
     component.submitted.subscribe((value) => {
       submitted = value;
     });
-    component.form.setValue({ title: 'Skytree', time: '18:00', category: 'sightseeing', cost: '2100' });
+    component.form.setValue({
+      title: 'Skytree',
+      time: '18:00',
+      category: 'sightseeing',
+      cost: '2100',
+    });
     component.extras.patchValue({
       placeName: 'Tokyo Skytree',
       latitude: '95',

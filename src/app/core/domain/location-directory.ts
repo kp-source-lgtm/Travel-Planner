@@ -553,7 +553,10 @@ function buildAllOptions(referenceDate: Date): readonly TimeZoneOption[] {
   return options;
 }
 
-export function describeTimeZone(zone: string, referenceDate: Date = new Date()): TimeZoneOption | null {
+export function describeTimeZone(
+  zone: string,
+  referenceDate: Date = new Date(),
+): TimeZoneOption | null {
   try {
     new Intl.DateTimeFormat('en', { timeZone: zone });
   } catch {
@@ -606,7 +609,9 @@ export function searchTimeZones(
   const aliasById = new Map<string, string>(
     CITY_DIRECTORY.map((entry) => [
       `${entry.city}:${entry.timeZone}`,
-      normalizeText([entry.city, entry.country, entry.timeZone, ...(entry.aliases ?? [])].join(' ')),
+      normalizeText(
+        [entry.city, entry.country, entry.timeZone, ...(entry.aliases ?? [])].join(' '),
+      ),
     ]),
   );
 
@@ -617,8 +622,7 @@ export function searchTimeZones(
     const zoneNorm = normalizeText(option.timeZone);
     const offsetNorm = option.gmtOffset.toLowerCase();
     const offsetCompact = offsetNorm.replace(/\s+/g, '');
-    const haystack =
-      aliasById.get(option.id) ?? `${cityNorm} ${countryNorm} ${zoneNorm}`;
+    const haystack = aliasById.get(option.id) ?? `${cityNorm} ${countryNorm} ${zoneNorm}`;
 
     let score = 0;
     if (cityNorm === needle || option.timeZone.toLowerCase() === query.trim().toLowerCase()) {
@@ -643,16 +647,12 @@ export function searchTimeZones(
   }
 
   scored.sort(
-    (left, right) =>
-      right.score - left.score || left.option.city.localeCompare(right.option.city),
+    (left, right) => right.score - left.score || left.option.city.localeCompare(right.option.city),
   );
   return immutable(scored.slice(0, limit).map((item) => item.option));
 }
 
-export function resolveTimeZoneInput(
-  raw: string,
-  referenceDate: Date = new Date(),
-): string | null {
+export function resolveTimeZoneInput(raw: string, referenceDate: Date = new Date()): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 

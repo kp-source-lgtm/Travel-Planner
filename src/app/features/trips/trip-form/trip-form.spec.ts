@@ -63,9 +63,7 @@ describe('TripForm', () => {
     const submit = vi.fn();
     form.submitted.subscribe(submit);
 
-    const zoneInput = fixture.nativeElement.querySelector(
-      '#trip-time-zone',
-    ) as HTMLInputElement;
+    const zoneInput = fixture.nativeElement.querySelector('#trip-time-zone') as HTMLInputElement;
     zoneInput.dispatchEvent(new Event('focus'));
     zoneInput.value = 'Bangkok';
     zoneInput.dispatchEvent(new Event('input', { bubbles: true }));

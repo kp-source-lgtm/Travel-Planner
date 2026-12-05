@@ -1,11 +1,4 @@
-import {
-  DestroyRef,
-  Injectable,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   MapCanvasGateway,
   MapCanvasHandle,
@@ -102,9 +95,7 @@ export class TripMapStore {
     if (!plan) return null;
     const resolved = this.resolvedLegsState();
     const legs =
-      resolved?.signature === plan.signature
-        ? resolved.legs
-        : plan.requests.map(estimateRouteLeg);
+      resolved?.signature === plan.signature ? resolved.legs : plan.requests.map(estimateRouteLeg);
     return assembleDayRoute(plan.dayId, plan.activities, legs, plan.defaultMode);
   });
 
