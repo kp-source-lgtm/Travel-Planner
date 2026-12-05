@@ -49,3 +49,7 @@ Thumbs.db
 
 # Local SQLite data
 /data/
+
+# Local planning and design docs (kept out of the repo for now)
+/docs/
+/implementation_plan.md
