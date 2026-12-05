@@ -10,8 +10,9 @@ Angular + TypeScript travel planner with validated domain data, a local Fastify 
 - `npm test -- --watch=false`: frontend tests only.
 - `npm run test:server`: server tests only (in-memory SQLite).
 - `npm run check:architecture`: enforce allowed dependencies and reject dependency cycles.
+- `npm run reset-password -- <username>`: set a new password for a local account (prompts for it) and sign that account out everywhere. There is no email-based reset.
 
-Open `/trips` to see saved trips, or `/trips/new` to create one with a name, destination, inclusive date range, currency, budget, and destination time zone. Empty itinerary days are generated automatically. `/trips/tokyo-demo` remains an optional sample and is created only when no saved demo exists. Adds, edits, deletes and resets are persisted after each successful action to `data/travel-planner.db` on this machine. The API has no accounts and listens on localhost only; this is not cloud synchronization.
+Create an account at `/sign-up` (or sign in at `/sign-in`); every trip belongs to the signed-in account. The first account created also receives any trips saved before accounts existed. Then open `/trips` to see saved trips, or `/trips/new` to create one with a name, destination, inclusive date range, currency, budget, and destination time zone. Empty itinerary days are generated automatically. `/trips/tokyo-demo` remains an optional sample and is created only when no saved demo exists. Adds, edits, deletes and resets are persisted after each successful action to `data/travel-planner.db` on this machine. Accounts are local to this machine and the API listens on localhost only; this is not cloud synchronization.
 
 ## Structure
 
@@ -58,7 +59,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for design decisions and extension reci
 
 ## Limits and next features
 
-There is no calendar editor for existing trips, drag-and-drop control, user accounts, sharing, or currency-conversion workflow yet. The domain already exposes commands for activity movement/order, metadata updates, and itinerary replacement.
+There is no calendar editor for existing trips, drag-and-drop control, trip sharing, email verification or email password reset, or currency-conversion workflow yet. The domain already exposes commands for activity movement/order, metadata updates, and itinerary replacement.
 
 Each save sends and rewrites a whole trip. Domain validation caps a trip at 3,660 days and 10,000 activities; this is a supported-data bound, not a performance guarantee for all devices. For much larger data, measure first and consider per-activity endpoints before adding more state machinery.
 
