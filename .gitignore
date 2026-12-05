@@ -53,3 +53,8 @@ Thumbs.db
 # Local planning and design docs (kept out of the repo for now)
 /docs/
 /implementation_plan.md
+
+# Playwright test output
+/test-results/
+/playwright-report/
+/blob-report/

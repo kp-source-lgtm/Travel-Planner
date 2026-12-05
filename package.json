@@ -13,7 +13,12 @@
     "start:web": "ng serve",
     "test:server": "node --disable-warning=ExperimentalWarning node_modules/vitest/vitest.mjs run --config vitest.server.config.mts",
     "check:server": "tsc --noEmit -p tsconfig.server.json",
-    "reset-password": "tsx --disable-warning=ExperimentalWarning server/reset-password.ts"
+    "reset-password": "tsx --disable-warning=ExperimentalWarning server/reset-password.ts",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "verify": "npm run check && npm run e2e && node scripts/e2e-summary.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "format:check": "prettier --check \"src/**/*.{ts,html,css}\" \"server/**/*.ts\" \"e2e/**/*.{ts,cjs}\" \"scripts/**/*.mjs\" playwright.config.ts"
   },
   "private": true,
   "packageManager": "npm@11.13.0",
@@ -33,6 +38,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
     "concurrently": "^10.1.0",
     "jsdom": "^31.0.0",
