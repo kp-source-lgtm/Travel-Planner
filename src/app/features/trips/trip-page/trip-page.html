@@ -72,80 +72,118 @@
               <h2 id="day-heading">{{ day.title }}</h2>
               <time class="day-date" [attr.datetime]="day.date">{{ day.date }}</time>
             </div>
-            <div class="activities">
+            <div class="activities" (dragleave)="leaveActivityList($event)">
               @for (
                 activity of dayActivities;
                 track activity.id;
                 let idx = $index;
                 let count = $count
               ) {
-                <app-activity-card
-                  [activity]="activity"
-                  [currency]="trip.currency"
-                  [disabled]="store.saving() || !!pendingAction()"
-                  [stopNumber]="stops.get(activity.id) ?? null"
-                  [active]="mapStore.activeActivityId() === activity.id"
-                  [canMoveUp]="idx > 0"
-                  [canMoveDown]="idx + 1 < count"
-                  (edit)="request({ kind: 'edit', activity: $event })"
-                  (remove)="request({ kind: 'delete', activity: $event })"
-                  (focusStop)="mapStore.selectActivity($event.id)"
-                  (moveUp)="moveOffset($event, -1)"
-                  (moveDown)="moveOffset($event, 1)"
-                />
-                @if (legs.get(activity.id); as legInfo) {
-                  <div class="leg-connector" [class.leg-conflict]="!!legInfo.conflict">
-                    <span class="leg-metrics">
-                      ↓ {{ formatDuration(legInfo.leg.durationSeconds) }} ·
-                      {{ formatDistance(legInfo.leg.distanceMeters)
-                      }}{{ legInfo.leg.estimated ? ' (est.)' : '' }}
-                    </span>
-                    <select
-                      class="leg-mode-select"
-                      [disabled]="store.saving() || !!pendingAction()"
-                      [attr.aria-label]="'Travel mode after ' + activity.title"
-                      (change)="changeLegMode(activity, $event)"
-                    >
-                      <option value="" [selected]="!activity.travelMode">
-                        Default ({{ mapStore.defaultMode() }})
-                      </option>
-                      @for (mode of travelModes; track mode) {
-                        <option [value]="mode" [selected]="activity.travelMode === mode">
-                          {{ mode }}
-                        </option>
-                      }
-                    </select>
-                    @if (legInfo.conflict; as conflict) {
-                      <span class="conflict-note" role="status">
-                        Gap is {{ formatDuration(conflict.availableSeconds) }}; needs
-                        {{ formatDuration(conflict.requiredSeconds) }}
+                <div
+                  class="activity-row"
+                  [class.dragging]="draggedActivity()?.id === activity.id"
+                  [class.drop-before]="dropMarker()?.id === activity.id && !dropMarker()?.after"
+                  [class.drop-after]="dropMarker()?.id === activity.id && dropMarker()?.after"
+                  (dragstart)="startActivityDrag(activity, $event)"
+                  (dragover)="previewActivityDrop(activity, $event)"
+                  (drop)="dropActivity(activity, $event)"
+                  (dragend)="endActivityDrag()"
+                >
+                  <app-activity-card
+                    [reorderable]="count > 1"
+                    [activity]="activity"
+                    [currency]="trip.currency"
+                    [disabled]="store.saving() || !!pendingAction()"
+                    [stopNumber]="stops.get(activity.id) ?? null"
+                    [active]="mapStore.activeActivityId() === activity.id"
+                    [canMoveUp]="idx > 0"
+                    [canMoveDown]="idx + 1 < count"
+                    (edit)="request({ kind: 'edit', activity: $event })"
+                    (remove)="request({ kind: 'delete', activity: $event })"
+                    (focusStop)="mapStore.selectActivity($event.id)"
+                    (moveUp)="moveOffset($event, -1)"
+                    (moveDown)="moveOffset($event, 1)"
+                  />
+                  @if (legs.get(activity.id); as legInfo) {
+                    <div class="leg-connector" [class.leg-conflict]="!!legInfo.conflict">
+                      <span class="leg-metrics">
+                        ↓ {{ formatDuration(legInfo.leg.durationSeconds) }} ·
+                        {{ formatDistance(legInfo.leg.distanceMeters)
+                        }}{{ legInfo.leg.estimated ? ' (est.)' : '' }}
                       </span>
-                    }
-                  </div>
-                }
+                      <select
+                        class="leg-mode-select"
+                        [disabled]="store.saving() || !!pendingAction()"
+                        [attr.aria-label]="'Travel mode after ' + activity.title"
+                        (change)="changeLegMode(activity, $event)"
+                      >
+                        <option value="" [selected]="!activity.travelMode">
+                          Default ({{ mapStore.defaultMode() }})
+                        </option>
+                        @for (mode of travelModes; track mode) {
+                          <option [value]="mode" [selected]="activity.travelMode === mode">
+                            {{ mode }}
+                          </option>
+                        }
+                      </select>
+                      @if (legInfo.conflict; as conflict) {
+                        <span class="conflict-note" role="status">
+                          {{
+                            'Planned gap is ' +
+                              (conflict.availableSeconds === 3600
+                                ? 'one hour'
+                                : formatDuration(conflict.availableSeconds)) +
+                              ', ' +
+                              (legInfo.leg.mode | titlecase) +
+                              ' needs ' +
+                              formatDuration(conflict.requiredSeconds)
+                          }}
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
               } @empty {
                 <p class="empty">No activities planned for this day yet.</p>
               }
             </div>
           </section>
           @if (context(); as context) {
-            <app-activity-form
-              [context]="context"
-              [busy]="store.saving() || !!pendingAction()"
-              [saveError]="formError()"
-              [completed]="completed()"
-              [placeSuggestions]="mapStore.suggestions()"
-              [searchingPlaces]="mapStore.searchingPlaces()"
-              [pickMode]="mapStore.pickMode()"
-              [pickedCoordinates]="mapStore.pickedCoordinates()"
-              [resolvedPlace]="resolvedPlace()"
-              (submitted)="submit($event)"
-              (dirtyChange)="dirty.set($event)"
-              (cancelled)="request({ kind: 'cancel' })"
-              (placeSearch)="onPlaceSearch($event)"
-              (suggestionSelected)="onSuggestionSelected($event)"
-              (pickModeChange)="mapStore.setPickMode($event)"
-            />
+            <button
+              type="button"
+              class="activity-toggle"
+              [attr.aria-expanded]="activityFormOpen()"
+              aria-controls="activity-editor"
+              (click)="toggleActivityForm()"
+            >
+              {{
+                activityFormOpen()
+                  ? 'Hide activity form'
+                  : editing()
+                    ? 'Edit activity'
+                    : 'Add an activity'
+              }}
+              <span aria-hidden="true">{{ activityFormOpen() ? '▴' : '▾' }}</span>
+            </button>
+            <div id="activity-editor" [hidden]="!activityFormOpen()">
+              <app-activity-form
+                [context]="context"
+                [busy]="store.saving() || !!pendingAction()"
+                [saveError]="formError()"
+                [completed]="completed()"
+                [placeSuggestions]="mapStore.suggestions()"
+                [searchingPlaces]="mapStore.searchingPlaces()"
+                [pickMode]="mapStore.pickMode()"
+                [pickedCoordinates]="mapStore.pickedCoordinates()"
+                [resolvedPlace]="resolvedPlace()"
+                (submitted)="submit($event)"
+                (dirtyChange)="dirty.set($event)"
+                (cancelled)="request({ kind: 'cancel' })"
+                (placeSearch)="onPlaceSearch($event)"
+                (suggestionSelected)="onSuggestionSelected($event)"
+                (pickModeChange)="mapStore.setPickMode($event)"
+              />
+            </div>
           }
         </div>
         <aside class="map-column">

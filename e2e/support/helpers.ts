@@ -98,6 +98,9 @@ export async function seedBrowserTrip(context: BrowserContext, trip: LegacyTrip)
 }
 
 export async function fillActivity(page: Page, title: string): Promise<void> {
+  const toggle = page.getByRole('button', { name: /^(Add an activity|Hide activity form)$/ });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await page.getByLabel('Title', { exact: true }).fill(title);
   await page.getByLabel('Local time').fill('10:15');
   await page.getByLabel(/^Cost \(/).fill('0');

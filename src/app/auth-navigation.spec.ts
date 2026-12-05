@@ -119,6 +119,8 @@ describe('account routing', () => {
     await TestBed.inject(TripRepository).save(createDemoTrip(), null);
     const harness = await RouterTestingHarness.create('/trips/tokyo-demo');
     const page = harness.routeNativeElement!;
+    page.querySelector<HTMLButtonElement>('.activity-toggle')!.click();
+    await harness.fixture.whenStable();
     enter(page, '#activity-title', 'Keep this draft');
     await harness.fixture.whenStable();
 

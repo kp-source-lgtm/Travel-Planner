@@ -48,6 +48,8 @@ describe('Routed trip page', () => {
     expect(element.querySelector('h1')?.textContent).toContain('Five days in Tokyo');
     element.querySelectorAll<HTMLButtonElement>('nav button')[4]!.click();
     await harness.fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.activity-toggle')!.click();
+    await harness.fixture.whenStable();
     enter(element, '#activity-title', 'Coffee');
     enter(element, '#activity-time', '10:00');
     enter(element, '#activity-cost', '600');
@@ -72,6 +74,8 @@ describe('Routed trip page', () => {
 
   it('asks before discarding a draft when switching days', async () => {
     const { harness, element, page } = await open();
+    element.querySelector<HTMLButtonElement>('.activity-toggle')!.click();
+    await harness.fixture.whenStable();
     enter(element, '#activity-title', 'Unfinished draft');
     await harness.fixture.whenStable();
     expect(page.dirty()).toBe(true);

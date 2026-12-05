@@ -1,3 +1,4 @@
+import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,7 +34,7 @@ type PageAction =
 
 @Component({
   selector: 'app-trip-page',
-  imports: [ActivityForm, ActivityCard, BudgetSummary, TripMap],
+  imports: [ActivityForm, ActivityCard, BudgetSummary, TripMap, TitleCasePipe],
   providers: [TripStore, TripMapStore],
   templateUrl: './trip-page.html',
   styleUrl: './trip-page.css',
@@ -54,6 +55,9 @@ export class TripPage {
   readonly formatGmtOffset = formatGmtOffset;
   readonly editing = signal<Activity | null>(null);
   readonly dirty = signal(false);
+  readonly activityFormOpen = signal(false);
+  readonly draggedActivity = signal<Activity | null>(null);
+  readonly dropMarker = signal<{ id: Activity['id']; after: boolean } | null>(null);
   readonly completed = signal(0);
   readonly notice = signal<string | null>(null);
   readonly formError = signal<string | null>(null);
@@ -100,6 +104,8 @@ export class TripPage {
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.activityFormOpen.set(false);
+      this.endActivityDrag();
       this.clearDraft();
       this.notice.set(null);
       this.pendingAction.set(null);
@@ -132,14 +138,81 @@ export class TripPage {
     } else this.formError.set(result.error.message);
   }
 
-  async moveOffset(activity: Activity, delta: -1 | 1): Promise<void> {
-    if (this.store.saving() || this.pendingAction()) return;
+  toggleActivityForm(): void {
+    const open = !this.activityFormOpen();
+    this.activityFormOpen.set(open);
+    if (!open) this.mapStore.setPickMode(false);
+  }
+
+  startActivityDrag(activity: Activity, event: DragEvent): void {
+    const transfer = event.dataTransfer;
+    if (!transfer || this.store.saving() || this.pendingAction()) {
+      event.preventDefault();
+      return;
+    }
+    this.draggedActivity.set(activity);
+    transfer.effectAllowed = 'move';
+    transfer.setData('text/plain', activity.id);
+    const row = event.currentTarget as HTMLElement;
+    const bounds = row.getBoundingClientRect();
+    transfer.setDragImage(row, event.clientX - bounds.left, event.clientY - bounds.top);
+  }
+
+  previewActivityDrop(target: Activity, event: DragEvent): void {
+    const drop = this.activityDrop(target, event);
+    if (!drop) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    const marker =
+      drop.position === drop.source.position ? null : { id: target.id, after: drop.after };
+    const current = this.dropMarker();
+    if (marker?.id !== current?.id || marker?.after !== current?.after) this.dropMarker.set(marker);
+  }
+
+  dropActivity(target: Activity, event: DragEvent): void {
+    const drop = this.activityDrop(target, event);
+    if (!drop) return;
+    event.preventDefault();
+    this.endActivityDrag();
+    void this.moveTo(drop.source, drop.position);
+  }
+
+  leaveActivityList(event: DragEvent): void {
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (
+      event.clientX < bounds.left ||
+      event.clientX >= bounds.right ||
+      event.clientY < bounds.top ||
+      event.clientY >= bounds.bottom
+    ) {
+      this.dropMarker.set(null);
+    }
+  }
+
+  endActivityDrag(): void {
+    this.draggedActivity.set(null);
+    this.dropMarker.set(null);
+  }
+
+  private activityDrop(target: Activity, event: DragEvent) {
+    const source = this.draggedActivity();
+    if (!source || source.dayId !== target.dayId || this.store.saving() || this.pendingAction()) {
+      return null;
+    }
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const after = event.clientY >= bounds.top + bounds.height / 2;
+    const slot = target.position + (after ? 1 : 0);
+    return { source, after, position: slot - (source.position < slot ? 1 : 0) };
+  }
+
+  moveOffset(activity: Activity, delta: -1 | 1): Promise<void> {
+    return this.moveTo(activity, activity.position + delta);
+  }
+
+  private async moveTo(activity: Activity, position: number): Promise<void> {
+    if (this.store.saving() || this.pendingAction() || activity.position === position) return;
     this.notice.set(null);
-    const result = await this.store.moveActivity(
-      activity.id,
-      activity.dayId,
-      activity.position + delta,
-    );
+    const result = await this.store.moveActivity(activity.id, activity.dayId, position);
     if (result.ok) this.notice.set('Itinerary order updated.');
   }
 
@@ -192,12 +265,15 @@ export class TripPage {
     this.notice.set(null);
     if (action.kind === 'day') {
       if (this.store.selectDay(action.id).ok) {
+        this.activityFormOpen.set(false);
+        this.endActivityDrag();
         this.mapStore.focusActivity(null);
         this.clearDraft();
       }
     } else if (action.kind === 'edit') {
       this.clearDraft();
       this.editing.set(action.activity);
+      this.activityFormOpen.set(true);
       this.mapStore.focusActivity(action.activity.id);
     } else if (action.kind === 'cancel') {
       this.clearDraft();

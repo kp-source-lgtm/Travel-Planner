@@ -107,6 +107,24 @@ nav button[aria-pressed='true'] {
 .activities {
   border-top: 1px solid var(--border-subtle);
 }
+.activity-row.dragging {
+  opacity: 0.55;
+}
+.drop-before {
+  box-shadow: 0 -2px var(--brand);
+}
+.drop-after {
+  box-shadow: 0 2px var(--brand);
+}
+.activity-toggle {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 16px;
+  text-align: left;
+  font-weight: 600;
+}
 .leg-connector {
   display: flex;
   align-items: center;

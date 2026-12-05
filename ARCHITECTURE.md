@@ -127,7 +127,7 @@ Extend Activity and ActivityDraft/ActivityPatch, update parseActivity, update th
 
 ### Drag and drop
 
-Call store.moveActivity(activityId, destinationDayId, insertionIndex). Domain ordering is already explicit. Do not overload scheduled time as a sorting key.
+TripPage translates a drop within the selected day into an insertion index and calls `store.moveActivity(activityId, destinationDayId, insertionIndex)`, the same command used by the keyboard-accessible Move up and Move down actions. ActivityCard exposes a drag handle as a display control. Scheduled time is never used as the ordering key.
 
 ### Trip dates
 
