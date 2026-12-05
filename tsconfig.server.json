@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "lib": ["ES2023"]
+  },
+  "include": ["server/**/*.ts", "src/app/core/domain/**/*.ts", "vitest.server.config.ts"],
+  "exclude": ["src/app/core/domain/**/*.spec.ts"]
+}
