@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthGateway } from './auth-gateway';
+import { TRIP_REQUEST_TIMEOUT } from './http-request';
 import { HttpAuthGateway } from './http-auth-gateway';
 
 describe('HttpAuthGateway', () => {
@@ -15,6 +16,7 @@ describe('HttpAuthGateway', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: TRIP_REQUEST_TIMEOUT, useValue: 100 },
         { provide: AuthGateway, useClass: HttpAuthGateway },
       ],
     });
@@ -46,6 +48,37 @@ describe('HttpAuthGateway', () => {
       .expectOne({ method: 'POST', url: '/api/auth/logout' })
       .flush(null, { status: 204, statusText: 'No Content' });
     await expect(logout).resolves.toBeUndefined();
+  });
+
+  it('maps 403 to a consistent refusal message', async () => {
+    const login = gateway.login(credentials);
+    http
+      .expectOne('/api/auth/login')
+      .flush(
+        { code: 'forbidden-host', message: 'Internal policy detail' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await expect(login).rejects.toMatchObject({
+      code: 'storage',
+      message: 'The trip server refused this request.',
+    });
+  });
+
+  it('times out session restoration and cancels the unanswered request', async () => {
+    vi.useFakeTimers();
+    try {
+      const current = gateway.me();
+      const request = http.expectOne('/api/auth/me');
+      const result = expect(current).rejects.toMatchObject({
+        code: 'storage',
+        message: 'The trip server took too long to respond. Check that it is running and retry.',
+      });
+      await vi.advanceTimersByTimeAsync(100);
+      await result;
+      expect(request.cancelled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects a malformed user response', async () => {

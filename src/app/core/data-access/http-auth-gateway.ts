@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Observable } from 'rxjs';
+import { REQUEST_REFUSED_MESSAGE, TRIP_REQUEST_TIMEOUT, sendHttpRequest } from './http-request';
 import { Credentials, User, parseUser } from '../domain/account';
 import { AppError, ErrorCode } from '../domain/errors';
 import { record } from '../domain/trip-validation';
@@ -10,15 +11,18 @@ const base = '/api/auth';
 const errors: Partial<Record<number, readonly [ErrorCode, string]>> = {
   0: ['storage', 'Could not reach the trip server. Check that it is running and try again.'],
   400: ['validation', 'Check your username and password.'],
+  403: ['storage', REQUEST_REFUSED_MESSAGE],
   401: ['validation', 'The username or password is incorrect.'],
   409: ['conflict', 'That username is already taken.'],
   429: ['busy', 'Too many attempts. Wait before trying again.'],
 };
 
 function authError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
   const fallback = 'The trip server could not complete the request. Please try again.';
   if (!(error instanceof HttpErrorResponse)) return new AppError('storage', fallback);
   const [code, message] = errors[error.status] ?? ['storage', fallback];
+  if (error.status === 403) return new AppError(code, message);
   const body: unknown = error.error;
   if (
     error.status < 500 &&
@@ -44,11 +48,16 @@ function decodeUser(data: unknown): User {
 @Injectable()
 export class HttpAuthGateway extends AuthGateway {
   private readonly http = inject(HttpClient);
+  private readonly timeoutMs = inject(TRIP_REQUEST_TIMEOUT);
+
+  private send<T>(request: Observable<T>): Promise<T> {
+    return sendHttpRequest(request, this.timeoutMs);
+  }
 
   override async me(): Promise<User | null> {
     let data: unknown;
     try {
-      data = await firstValueFrom(this.http.get<unknown>(base + '/me'));
+      data = await this.send(this.http.get<unknown>(base + '/me'));
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) return null;
       throw authError(error);
@@ -66,7 +75,7 @@ export class HttpAuthGateway extends AuthGateway {
 
   override async logout(): Promise<void> {
     try {
-      await firstValueFrom(this.http.post<void>(base + '/logout', null));
+      await this.send(this.http.post<void>(base + '/logout', null));
     } catch (error) {
       throw authError(error);
     }
@@ -78,7 +87,7 @@ export class HttpAuthGateway extends AuthGateway {
   ): Promise<User> {
     let data: unknown;
     try {
-      data = await firstValueFrom(this.http.post<unknown>(base + '/' + action, credentials));
+      data = await this.send(this.http.post<unknown>(base + '/' + action, credentials));
     } catch (error) {
       throw authError(error);
     }

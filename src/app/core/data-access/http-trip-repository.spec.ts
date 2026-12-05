@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { tripId } from '../domain/primitives';
 import { createTrip, tripSummary } from '../domain/trip-creation';
+import { TripStore } from '../state/trip-store';
+import { TRIP_REQUEST_TIMEOUT } from './http-request';
 import { HttpTripRepository } from './http-trip-repository';
 import { TripRepository } from './trip-repository';
 
@@ -26,6 +28,8 @@ describe('HttpTripRepository', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        TripStore,
+        { provide: TRIP_REQUEST_TIMEOUT, useValue: 100 },
         { provide: TripRepository, useClass: HttpTripRepository },
       ],
     });
@@ -122,6 +126,49 @@ describe('HttpTripRepository', () => {
       .expectOne(url + '/' + id)
       .flush({ code: 'server-code', message: 'Server detail' }, { status, statusText: 'Error' });
     await expect(save).rejects.toMatchObject({ code, message: 'Server detail' });
+  });
+
+  it('maps 403 to a consistent refusal message', async () => {
+    const list = repository.list();
+    http
+      .expectOne(url)
+      .flush(
+        { code: 'forbidden-host', message: 'Internal policy detail' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await expect(list).rejects.toMatchObject({
+      code: 'storage',
+      message: 'The trip server refused this request.',
+    });
+  });
+
+  it('cancels an unanswered save at the deadline and clears the saving state', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = TestBed.inject(TripStore);
+      const loading = store.load(id);
+      http.expectOne(url + '/' + id).flush({ trip, revision: 1 });
+      await loading;
+
+      const saving = store.updateDetails({ title: 'Edited title' });
+      const request = http.expectOne({ method: 'PUT', url: url + '/' + id });
+      await vi.advanceTimersByTimeAsync(99);
+      expect(store.saving()).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await saving).toEqual({
+        ok: false,
+        error: {
+          code: 'storage',
+          message: 'The trip server took too long to respond. Check that it is running and retry.',
+        },
+      });
+      expect(request.cancelled).toBe(true);
+      expect(store.saving()).toBe(false);
+      expect(store.trip()?.title).toBe(trip.title);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports useful fallback messages for network failures and oversized trips', async () => {

@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Observable } from 'rxjs';
+import { REQUEST_REFUSED_MESSAGE, TRIP_REQUEST_TIMEOUT, sendHttpRequest } from './http-request';
 import { AppError, ErrorCode, requireCondition } from '../domain/errors';
 import { TripId, immutable, tripId } from '../domain/primitives';
 import { parseTripSummary } from '../domain/trip-creation';
@@ -12,6 +13,7 @@ const tripsUrl = '/api/trips';
 const commonErrors: Partial<Record<number, readonly [ErrorCode, string]>> = {
   0: ['storage', "Can't reach the trip server. Check that it is running and retry."],
   400: ['validation', 'The trip could not be saved because it is invalid.'],
+  403: ['storage', REQUEST_REFUSED_MESSAGE],
   401: ['unauthenticated', 'Your session has ended. Sign in again.'],
   404: ['not-found', 'Trip not found.'],
   409: ['conflict', 'This trip changed elsewhere. Reload it before saving again.'],
@@ -21,9 +23,11 @@ const commonErrors: Partial<Record<number, readonly [ErrorCode, string]>> = {
 };
 
 function requestError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
   const fallback = 'The server could not complete the request. Please try again.';
   if (!(error instanceof HttpErrorResponse)) return new AppError('storage', fallback);
   const [code, message] = commonErrors[error.status] ?? ['storage', fallback];
+  if (error.status === 403) return new AppError(code, message);
   const body: unknown = error.error;
   if (error.status >= 400 && body !== null && typeof body === 'object' && !Array.isArray(body)) {
     const details = body as Record<string, unknown>;
@@ -69,9 +73,14 @@ function revisionTag(revision: number): string {
 @Injectable()
 export class HttpTripRepository extends TripRepository {
   private readonly http = inject(HttpClient);
+  private readonly timeoutMs = inject(TRIP_REQUEST_TIMEOUT);
+
+  private send<T>(request: Observable<T>): Promise<T> {
+    return sendHttpRequest(request, this.timeoutMs);
+  }
 
   override async list(): Promise<TripListing> {
-    const data = await firstValueFrom(this.http.get<unknown>(tripsUrl)).catch((error: unknown) => {
+    const data = await this.send(this.http.get<unknown>(tripsUrl)).catch((error: unknown) => {
       throw requestError(error);
     });
     return decode(() => {
@@ -101,7 +110,7 @@ export class HttpTripRepository extends TripRepository {
     const url = tripsUrl + '/' + tripId(id);
     let data: unknown;
     try {
-      data = await firstValueFrom(this.http.get<unknown>(url));
+      data = await this.send(this.http.get<unknown>(url));
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 404) return null;
       throw requestError(error);
@@ -115,7 +124,7 @@ export class HttpTripRepository extends TripRepository {
       expectedRevision === null
         ? { 'If-None-Match': '*' }
         : { 'If-Match': revisionTag(expectedRevision) };
-    const data = await firstValueFrom(
+    const data = await this.send(
       this.http.put<unknown>(tripsUrl + '/' + validated.id, validated, { headers }),
     ).catch((error: unknown) => {
       throw requestError(error);
@@ -129,7 +138,7 @@ export class HttpTripRepository extends TripRepository {
       expectedRevision === undefined
         ? {}
         : { headers: { 'If-Match': revisionTag(expectedRevision) } };
-    await firstValueFrom(this.http.delete<void>(url, options)).catch((error: unknown) => {
+    await this.send(this.http.delete<void>(url, options)).catch((error: unknown) => {
       throw requestError(error);
     });
   }
