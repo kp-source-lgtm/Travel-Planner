@@ -9,9 +9,9 @@
     "test": "ng test",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check": "npm run check:architecture && npm run check:server && npm run build && npm test -- --watch=false && npm run test:server",
-    "start:api": "tsx watch server/main.ts",
+    "start:api": "tsx watch --disable-warning=ExperimentalWarning server/main.ts",
     "start:web": "ng serve",
-    "test:server": "vitest run --config vitest.server.config.ts",
+    "test:server": "node --disable-warning=ExperimentalWarning node_modules/vitest/vitest.mjs run --config vitest.server.config.mts",
     "check:server": "tsc --noEmit -p tsconfig.server.json"
   },
   "private": true,

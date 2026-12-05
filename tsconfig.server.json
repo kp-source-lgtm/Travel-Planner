@@ -7,6 +7,6 @@
     "types": ["node"],
     "lib": ["ES2023"]
   },
-  "include": ["server/**/*.ts", "src/app/core/domain/**/*.ts", "vitest.server.config.ts"],
+  "include": ["server/**/*.ts", "src/app/core/domain/**/*.ts", "vitest.server.config.mts"],
   "exclude": ["src/app/core/domain/**/*.spec.ts"]
 }
