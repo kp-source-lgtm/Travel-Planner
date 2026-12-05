@@ -13,7 +13,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
       <header>
         <div>
           <h1>My trips</h1>
-          <p>Your plans, saved in this browser.</p>
+          <p>Open a saved itinerary or create a new trip.</p>
         </div>
         <a class="primary" routerLink="/trips/new">Create trip</a>
       </header>
@@ -31,7 +31,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
         @if (pendingDelete(); as target) {
           <section class="confirmation" role="alert" aria-label="Confirm trip deletion">
             <p>
-              Delete “{{ target.title }}”? Saved itinerary data in this browser will be removed.
+              Delete “{{ target.title }}”? This will remove the itinerary and its activities.
             </p>
             <div class="confirm-actions">
               <button

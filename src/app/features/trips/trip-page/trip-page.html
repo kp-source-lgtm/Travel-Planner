@@ -156,12 +156,9 @@
       <p class="empty">This trip has no itinerary days yet. Add days before planning activities.</p>
     }
     <p class="status" role="status">{{ store.saving() ? 'Saving changes…' : notice() }}</p>
-    <footer>
-      Saved locally in this browser.
-      @if (trip.id === 'tokyo-demo') {
-        Sample costs are illustrative.
-      }
-    </footer>
+    @if (trip.id === 'tokyo-demo') {
+      <footer>Sample costs are illustrative.</footer>
+    }
   } @else {
     <p role="status">Loading your trip…</p>
   }

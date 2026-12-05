@@ -88,7 +88,7 @@ export class TripPage {
     if (action?.kind === 'delete') return 'Delete “' + action.activity.title + '”?' + discard;
     if (action?.kind === 'delete-trip') {
       const name = this.store.trip()?.title ?? 'this trip';
-      return 'Delete “' + name + '”? Saved itinerary data in this browser will be removed.' + discard;
+      return 'Delete “' + name + '”? This will remove the itinerary and its activities.' + discard;
     }
     if (action?.kind === 'reset')
       return 'Replace this saved trip with the sample Tokyo itinerary?' + discard;
