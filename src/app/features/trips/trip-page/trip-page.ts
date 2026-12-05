@@ -19,6 +19,7 @@ import {
   isTravelMode,
 } from '../../../core/domain/trip';
 import { formatDistance, formatDuration } from '../../../core/domain/route';
+import { formatGmtOffset } from '../../../core/domain/location-directory';
 import { DayId, TripId, tripId } from '../../../core/domain/primitives';
 import { ActivityForm, ActivityFormContext } from '../../activities/activity-form/activity-form';
 import { ActivityCard } from '../../activities/activity-card/activity-card';
@@ -49,6 +50,7 @@ export class TripPage {
   readonly travelModes = TRAVEL_MODES;
   readonly formatDistance = formatDistance;
   readonly formatDuration = formatDuration;
+  readonly formatGmtOffset = formatGmtOffset;
   readonly editing = signal<Activity | null>(null);
   readonly dirty = signal(false);
   readonly completed = signal(0);
@@ -159,6 +161,9 @@ export class TripPage {
   async onSuggestionSelected(suggestion: Place): Promise<void> {
     const resolved = await this.mapStore.resolveSuggestion(suggestion);
     this.resolvedPlace.set(resolved);
+    if (resolved.coordinates) {
+      this.mapStore.previewLocation(resolved.coordinates);
+    }
   }
 
   request(action: PageAction): void {

@@ -2,7 +2,7 @@
   display: block;
 }
 main {
-  max-width: 1180px;
+  max-width: 1340px;
   margin: auto;
   padding: 40px 24px 56px;
 }
@@ -22,8 +22,8 @@ header p {
 }
 .day-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(480px, 1.25fr);
+  gap: 32px;
   align-items: start;
 }
 .map-column {

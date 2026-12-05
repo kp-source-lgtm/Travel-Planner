@@ -124,4 +124,42 @@ describe('TripMapStore', () => {
     expect(mapStore.canvasMode()).toBe('fallback');
     expect(mapStore.fallbackReason()).toBe('No API key');
   });
+
+  it('starts the map at the trip destination such as Bangkok or Sydney when a trip has no mapped stops yet', async () => {
+    const repository = TestBed.inject(TripRepository);
+    const { createTrip } = await import('../domain/trip-creation');
+    const bangkokTrip = createTrip(tripId('bangkok-trip'), {
+      title: 'Weekend in Bangkok',
+      destination: 'Bangkok, Thailand',
+      startDate: '2027-05-01',
+      endDate: '2027-05-03',
+      timeZone: 'Asia/Bangkok',
+      currency: 'USD',
+      budgetMinor: 120000,
+    });
+    await repository.save(bangkokTrip, null);
+    await tripStore.load(bangkokTrip.id);
+    await mapStore.attachCanvas(document.createElement('div'));
+    TestBed.flushEffects();
+
+    expect(canvasGateway.lastState?.stops).toHaveLength(0);
+    expect(canvasGateway.lastState?.defaultCenter?.latitude).toBeCloseTo(13.7563, 2);
+    expect(canvasGateway.lastState?.defaultCenter?.longitude).toBeCloseTo(100.5018, 2);
+
+    const sydneyTrip = createTrip(tripId('sydney-trip'), {
+      title: 'Sydney harbour',
+      destination: 'Sydney, Australia',
+      startDate: '2027-06-01',
+      endDate: '2027-06-04',
+      timeZone: 'Australia/Sydney',
+      currency: 'AUD',
+      budgetMinor: 200000,
+    });
+    await repository.save(sydneyTrip, null);
+    await tripStore.load(sydneyTrip.id);
+    TestBed.flushEffects();
+
+    expect(canvasGateway.lastState?.defaultCenter?.latitude).toBeCloseTo(-33.8688, 2);
+    expect(canvasGateway.lastState?.defaultCenter?.longitude).toBeCloseTo(151.2093, 2);
+  });
 });

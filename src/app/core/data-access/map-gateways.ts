@@ -70,6 +70,8 @@ export interface MapCanvasState {
   readonly activeActivityId: ActivityId | null;
   readonly pickMode: boolean;
   readonly pickedCoordinates: Coordinates | null;
+  readonly defaultCenter: Coordinates | null;
+  readonly focusCoordinates: Coordinates | null;
 }
 
 export interface MapCanvasCallbacks {

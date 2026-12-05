@@ -9,7 +9,9 @@
     <header>
       <div>
         <h1>{{ trip.title }}</h1>
-        <p>{{ trip.destination }} · {{ trip.timeZone }}</p>
+        <p>
+          {{ trip.destination }} · {{ formatGmtOffset(trip.timeZone).label }} ({{ trip.timeZone }})
+        </p>
       </div>
       @if (trip.id === 'tokyo-demo') {
         <button type="button" [disabled]="store.saving()" (click)="request({ kind: 'reset' })">

@@ -15,7 +15,7 @@ import {
   GooglePolylineInstance,
 } from './google-maps-types';
 
-const DEFAULT_CENTER: GoogleLatLngLiteral = { lat: 35.6812, lng: 139.7671 };
+const FALLBACK_WORLD_CENTER: GoogleLatLngLiteral = { lat: 20, lng: 0 };
 
 interface CleanupItem {
   destroy(): void;
@@ -38,9 +38,12 @@ export class GoogleMapCanvasAdapter extends MapCanvasGateway {
       ]);
 
       return this.zone.runOutsideAngular(() => {
+        const startCenter = initial.defaultCenter
+          ? { lat: initial.defaultCenter.latitude, lng: initial.defaultCenter.longitude }
+          : FALLBACK_WORLD_CENTER;
         const map = new mapsLib.Map(container, {
-          center: DEFAULT_CENTER,
-          zoom: 12,
+          center: startCenter,
+          zoom: initial.defaultCenter ? 12 : 2,
           ...(config.mapId ? { mapId: config.mapId } : {}),
           clickableIcons: false,
           mapTypeControl: false,
@@ -50,6 +53,7 @@ export class GoogleMapCanvasAdapter extends MapCanvasGateway {
 
         let currentState = initial;
         let lastSignature = '';
+        let lastFocusSignature = '';
         let markerItems: CleanupItem[] = [];
         let polylines: GooglePolylineInstance[] = [];
         const mapClickListener: GoogleMapsEventListener = map.addListener('click', (event) => {
@@ -78,12 +82,30 @@ export class GoogleMapCanvasAdapter extends MapCanvasGateway {
             this.zone.run(() => callbacks.onSelectActivity(id));
           });
 
-          const signature = state.stops
+          const focusKey = state.focusCoordinates
+            ? `${state.focusCoordinates.latitude.toFixed(5)},${state.focusCoordinates.longitude.toFixed(5)}`
+            : '';
+          if (focusKey && focusKey !== lastFocusSignature) {
+            lastFocusSignature = focusKey;
+            map.setCenter({
+              lat: state.focusCoordinates!.latitude,
+              lng: state.focusCoordinates!.longitude,
+            });
+            map.setZoom(15);
+            return;
+          }
+          if (!focusKey) lastFocusSignature = '';
+
+          const defaultKey = state.defaultCenter
+            ? `${state.defaultCenter.latitude.toFixed(4)},${state.defaultCenter.longitude.toFixed(4)}`
+            : 'none';
+          const stopsKey = state.stops
             .map(
               (s) =>
                 `${s.id}:${s.place.coordinates.latitude.toFixed(5)},${s.place.coordinates.longitude.toFixed(5)}`,
             )
             .join('|');
+          const signature = `${defaultKey}::${stopsKey}`;
           if (signature !== lastSignature) {
             lastSignature = signature;
             this.fitViewport(map, state);
@@ -218,10 +240,11 @@ export class GoogleMapCanvasAdapter extends MapCanvasGateway {
       }
     }
 
-    if (state.pickedCoordinates) {
+    const previewCoord = state.pickedCoordinates ?? state.focusCoordinates;
+    if (previewCoord) {
       const pickedPosition = {
-        lat: state.pickedCoordinates.latitude,
-        lng: state.pickedCoordinates.longitude,
+        lat: previewCoord.latitude,
+        lng: previewCoord.longitude,
       };
       if (markerLib.AdvancedMarkerElement) {
         const pin = document.createElement('div');
@@ -230,8 +253,8 @@ export class GoogleMapCanvasAdapter extends MapCanvasGateway {
           'display:flex',
           'align-items:center',
           'justify-content:center',
-          'width:26px',
-          'height:26px',
+          'width:28px',
+          'height:28px',
           'border-radius:999px',
           'background:#a85b24',
           'color:#ffffff',
@@ -265,7 +288,16 @@ export class GoogleMapCanvasAdapter extends MapCanvasGateway {
   }
 
   private fitViewport(map: GoogleMapInstance, state: MapCanvasState): void {
-    if (state.stops.length === 0) return;
+    if (state.stops.length === 0) {
+      if (state.defaultCenter) {
+        map.setCenter({
+          lat: state.defaultCenter.latitude,
+          lng: state.defaultCenter.longitude,
+        });
+        map.setZoom(12);
+      }
+      return;
+    }
     if (state.stops.length === 1) {
       const only = state.stops[0]!.place.coordinates;
       map.setCenter({ lat: only.latitude, lng: only.longitude });
