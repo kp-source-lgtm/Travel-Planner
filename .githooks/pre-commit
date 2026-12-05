@@ -1,0 +1,18 @@
+#!/bin/sh
+# Fast checks that work on every machine the agents use (pure JavaScript, no native binaries):
+# architecture boundaries for the whole tree, and Prettier on the staged source files.
+# Build and tests run in `npm run verify` and in CI. Install with `npm run hooks:install`.
+set -e
+
+node scripts/check-architecture.mjs
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- \
+  '*.ts' '*.mts' '*.mjs' '*.html' '*.css' | grep -v '^docs/' || true)
+if [ -n "$staged" ]; then
+  # Word splitting is intended: repository paths contain no spaces.
+  # shellcheck disable=SC2086
+  node node_modules/prettier/bin/prettier.cjs --check $staged || {
+    echo "pre-commit: run \"npx prettier --write\" on the files above, then stage them again." >&2
+    exit 1
+  }
+fi

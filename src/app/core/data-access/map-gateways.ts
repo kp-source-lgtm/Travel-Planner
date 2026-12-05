@@ -17,7 +17,8 @@ export async function fetchLocalMapsConfig(): Promise<MapsRuntimeConfig> {
     if (!response.ok) return { apiKey: '' };
     const raw = record((await response.json()) as unknown);
     const apiKey = typeof raw['apiKey'] === 'string' ? raw['apiKey'].trim() : '';
-    const mapId = typeof raw['mapId'] === 'string' && raw['mapId'].trim() ? raw['mapId'].trim() : undefined;
+    const mapId =
+      typeof raw['mapId'] === 'string' && raw['mapId'].trim() ? raw['mapId'].trim() : undefined;
     return mapId ? { apiKey, mapId } : { apiKey };
   } catch {
     return { apiKey: '' };

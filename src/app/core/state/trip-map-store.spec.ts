@@ -1,10 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { createDemoTrip } from '../data/demo-trip';
-import {
-  MapCanvasGateway,
-  PlaceGateway,
-  RouteGateway,
-} from '../data-access/map-gateways';
+import { MapCanvasGateway, PlaceGateway, RouteGateway } from '../data-access/map-gateways';
 import { TripRepository } from '../data-access/trip-repository';
 import { activityId, dayId, tripId } from '../domain/primitives';
 import { RouteLeg } from '../domain/route';

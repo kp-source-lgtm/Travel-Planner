@@ -78,7 +78,7 @@ export class GooglePlaceGateway extends PlaceGateway {
           const loc = place.location;
           return parsePlace({
             name: place.displayName || suggestion.name,
-            ...(place.formattedAddress ?? suggestion.address
+            ...((place.formattedAddress ?? suggestion.address)
               ? { address: place.formattedAddress ?? suggestion.address }
               : {}),
             placeId: place.id ?? suggestion.placeId,
@@ -95,7 +95,7 @@ export class GooglePlaceGateway extends PlaceGateway {
           const loc = place.location;
           return parsePlace({
             name: place.displayName || suggestion.name,
-            ...(place.formattedAddress ?? suggestion.address
+            ...((place.formattedAddress ?? suggestion.address)
               ? { address: place.formattedAddress ?? suggestion.address }
               : {}),
             placeId: place.id ?? suggestion.placeId,
@@ -167,7 +167,7 @@ export class GooglePlaceGateway extends PlaceGateway {
       if (!loc) return null;
       return parsePlace({
         name: suggestion.name,
-        ...(first?.formatted_address ?? suggestion.address
+        ...((first?.formatted_address ?? suggestion.address)
           ? { address: first?.formatted_address ?? suggestion.address }
           : {}),
         ...(suggestion.placeId ? { placeId: suggestion.placeId } : {}),

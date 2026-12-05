@@ -32,7 +32,10 @@ export interface GoogleMapInstance {
   setZoom(zoom: number): void;
   fitBounds(bounds: GoogleLatLngBoundsLiteral, padding?: number): void;
   setOptions(options: Record<string, unknown>): void;
-  addListener(eventName: string, handler: (event: GoogleMapMouseEvent) => void): GoogleMapsEventListener;
+  addListener(
+    eventName: string,
+    handler: (event: GoogleMapMouseEvent) => void,
+  ): GoogleMapsEventListener;
 }
 
 export interface GooglePolylineInstance {
@@ -88,9 +91,7 @@ export interface GoogleDirectionsService {
   }): Promise<GoogleDirectionsResult>;
 }
 
-export type GooglePointLike =
-  | { lat: number; lng: number }
-  | { lat(): number; lng(): number };
+export type GooglePointLike = { lat: number; lng: number } | { lat(): number; lng(): number };
 
 export interface GoogleComputedRoute {
   distanceMeters?: number;

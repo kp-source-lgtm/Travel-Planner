@@ -159,8 +159,7 @@ export class ActivityForm {
           placeName: resolved.name,
           placeAddress: resolved.address ?? '',
           placeId: resolved.placeId ?? '',
-          latitude:
-            resolved.coordinates !== undefined ? String(resolved.coordinates.latitude) : '',
+          latitude: resolved.coordinates !== undefined ? String(resolved.coordinates.latitude) : '',
           longitude:
             resolved.coordinates !== undefined ? String(resolved.coordinates.longitude) : '',
         });
@@ -263,7 +262,9 @@ export class ActivityForm {
   private buildPlace(
     extra: ReturnType<typeof this.extras.getRawValue>,
     fallbackTitle: string,
-  ): { readonly ok: true; readonly place: Place | undefined } | { readonly ok: false; readonly error: string } {
+  ):
+    | { readonly ok: true; readonly place: Place | undefined }
+    | { readonly ok: false; readonly error: string } {
     const name = extra.placeName.trim();
     const address = extra.placeAddress.trim();
     const placeId = extra.placeId.trim();
@@ -288,7 +289,8 @@ export class ActivityForm {
       ) {
         return {
           ok: false,
-          error: 'Enter both latitude (-90 to 90) and longitude (-180 to 180), or leave both blank.',
+          error:
+            'Enter both latitude (-90 to 90) and longitude (-180 to 180), or leave both blank.',
         };
       }
       coordinates = { latitude, longitude };

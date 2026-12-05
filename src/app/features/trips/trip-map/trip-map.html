@@ -53,10 +53,7 @@
           />
         }
         @for (stop of proj.stops; track stop.id) {
-          <g
-            class="svg-pin"
-            (click)="$event.stopPropagation(); mapStore.selectActivity(stop.id)"
-          >
+          <g class="svg-pin" (click)="$event.stopPropagation(); mapStore.selectActivity(stop.id)">
             <circle
               [attr.cx]="stop.x"
               [attr.cy]="stop.y"

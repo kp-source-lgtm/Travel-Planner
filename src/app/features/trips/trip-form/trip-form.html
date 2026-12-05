@@ -155,7 +155,11 @@
                 >
                   <span class="tz-offset">{{ option.gmtOffset }}</span>
                   <span class="tz-place">
-                    {{ option.city }}@if (option.country && option.country !== option.city) {, {{ option.country }}}
+                    {{
+                      option.country && option.country !== option.city
+                        ? option.city + ', ' + option.country
+                        : option.city
+                    }}
                   </span>
                   <span class="tz-iana">{{ option.timeZone }}</span>
                 </button>

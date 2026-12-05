@@ -1,0 +1,8 @@
+# Use LF line endings everywhere, including Windows checkouts (Prettier expects LF).
+* text=auto eol=lf
+
+# Binary files: never convert.
+*.png binary
+*.jpg binary
+*.ico binary
+*.db binary

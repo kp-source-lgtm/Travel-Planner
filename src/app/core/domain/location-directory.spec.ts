@@ -33,9 +33,9 @@ describe('location and time-zone directory', () => {
     expect(resolveTimeZoneInput('Bangkok', reference)).toBe('Asia/Bangkok');
     expect(resolveTimeZoneInput('Sydney', reference)).toBe('Australia/Sydney');
     expect(resolveTimeZoneInput('GMT +7', reference)).toBe('Asia/Bangkok');
-    expect(
-      resolveTimeZoneInput('GMT +7 · Bangkok, Thailand (Asia/Bangkok)', reference),
-    ).toBe('Asia/Bangkok');
+    expect(resolveTimeZoneInput('GMT +7 · Bangkok, Thailand (Asia/Bangkok)', reference)).toBe(
+      'Asia/Bangkok',
+    );
     expect(resolveTimeZoneInput('NotRealPlaceXYZ123', reference)).toBeNull();
     expect(formatGmtOffset('UTC', reference).label).toBe('GMT +0');
     expect(describeTimeZone('Asia/Bangkok', reference)?.gmtOffset).toBe('GMT +7');

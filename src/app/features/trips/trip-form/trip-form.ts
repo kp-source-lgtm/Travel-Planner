@@ -130,12 +130,10 @@ export class TripForm {
     this.form.controls.currency.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.budget.updateValueAndValidity());
-    this.form.controls.startDate.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((value) => {
-        this.startDateSignal.set(value);
-        this.form.controls.timeZone.updateValueAndValidity({ emitEvent: false });
-      });
+    this.form.controls.startDate.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
+      this.startDateSignal.set(value);
+      this.form.controls.timeZone.updateValueAndValidity({ emitEvent: false });
+    });
     this.form.controls.timeZone.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((value) => this.zoneQuery.set(value));
