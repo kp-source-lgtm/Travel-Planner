@@ -93,3 +93,16 @@ export function parseTripSummary(value: unknown): TripSummary {
     dayCount,
   });
 }
+/** A catalog row: the summary plus the revision a delete from the list must match. */
+export interface CatalogEntry extends TripSummary {
+  readonly revision: number;
+}
+/** Untrusted catalog JSON enters the app only through this decoder. */
+export function parseCatalogEntry(value: unknown): CatalogEntry {
+  const revision = record(value)['revision'];
+  requireCondition(
+    typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 1,
+    'Invalid trip revision.',
+  );
+  return immutable({ ...parseTripSummary(value), revision });
+}

@@ -1,4 +1,10 @@
-import { createTrip, itineraryDates, parseTripSummary, tripSummary } from './trip-creation';
+import {
+  createTrip,
+  itineraryDates,
+  parseCatalogEntry,
+  parseTripSummary,
+  tripSummary,
+} from './trip-creation';
 import { tripId } from './primitives';
 
 describe('custom trip creation', () => {
@@ -73,5 +79,27 @@ describe('parseTripSummary', () => {
     { startDate: '2028-03-01' },
   ])('rejects inconsistent or invalid fields', (patch) => {
     expect(() => parseTripSummary({ ...summary, ...patch })).toThrow();
+  });
+});
+
+describe('catalog entry decoding', () => {
+  const entry = {
+    id: 'rome',
+    title: 'Rome',
+    destination: 'Rome, Italy',
+    startDate: '2028-02-28',
+    endDate: '2028-03-01',
+    dayCount: 3,
+    revision: 4,
+  };
+  it('keeps the revision alongside a valid summary', () => {
+    const parsed = parseCatalogEntry(entry);
+    expect(parsed).toEqual(entry);
+    expect(Object.isFrozen(parsed)).toBe(true);
+  });
+  it('rejects missing or invalid revisions and invalid summaries', () => {
+    for (const revision of [undefined, 0, -1, 1.5, '4', Number.MAX_SAFE_INTEGER + 1])
+      expect(() => parseCatalogEntry({ ...entry, revision })).toThrow();
+    expect(() => parseCatalogEntry({ ...entry, dayCount: 0 })).toThrow();
   });
 });
