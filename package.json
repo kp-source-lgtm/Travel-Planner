@@ -12,7 +12,8 @@
     "start:api": "tsx watch --disable-warning=ExperimentalWarning server/main.ts",
     "start:web": "ng serve",
     "test:server": "node --disable-warning=ExperimentalWarning node_modules/vitest/vitest.mjs run --config vitest.server.config.mts",
-    "check:server": "tsc --noEmit -p tsconfig.server.json"
+    "check:server": "tsc --noEmit -p tsconfig.server.json",
+    "reset-password": "tsx --disable-warning=ExperimentalWarning server/reset-password.ts"
   },
   "private": true,
   "packageManager": "npm@11.13.0",
@@ -23,6 +24,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@fastify/cookie": "^11.1.5",
     "fastify": "^5.12.8",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
