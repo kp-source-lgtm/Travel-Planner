@@ -1,0 +1,1 @@
+Enables the Prettier step in .github/workflows/ci.yml (see e2e/README.md and COMPLETION_PLAN section 3.1).

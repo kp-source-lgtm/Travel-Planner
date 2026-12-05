@@ -1,5 +1,7 @@
 # Travel planner
 
+[![CI](https://github.com/kp-source-lgtm/Travel-Planner/actions/workflows/ci.yml/badge.svg)](https://github.com/kp-source-lgtm/Travel-Planner/actions/workflows/ci.yml)
+
 Angular + TypeScript travel planner with validated domain data, a local Fastify + SQLite trip API, and reusable UI components.
 
 ## Run and verify
@@ -7,6 +9,10 @@ Angular + TypeScript travel planner with validated domain data, a local Fastify 
 - `npm start`: runs the trip API (http://127.0.0.1:3000) and the Angular dev server (http://localhost:4200) together; `/api` is proxied to the API. Requires Node 24+.
 - `npm run start:api` / `npm run start:web`: either one on its own.
 - `npm run check`: architecture boundaries, server type check, production build, and frontend and server tests.
+- `npm run e2e`: end-to-end tests in Chromium against a throwaway database (first run: `npx playwright install chromium`). See [e2e/README.md](./e2e/README.md).
+- `npm run verify`: everything CI runs (`check`, then `e2e`, then a short failure summary). Run it before calling work done.
+- `npm run format:check`: Prettier check of the source, server, test and script files.
+- `npm run hooks:install`: once per clone, enables the pre-commit hook (architecture check and Prettier on staged files).
 - `npm test -- --watch=false`: frontend tests only.
 - `npm run test:server`: server tests only (in-memory SQLite).
 - `npm run check:architecture`: enforce allowed dependencies and reject dependency cycles.

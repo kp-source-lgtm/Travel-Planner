@@ -159,4 +159,6 @@ Create a dedicated command with an explicit conversion policy and rate provenanc
 
 ## Verification
 
+`npm run verify` is the single definition of done, locally and in CI: `npm run check`, then the Playwright end-to-end suite (`e2e/`, real browser against a throwaway database, Google Maps blocked, a fresh account per test), then `scripts/e2e-summary.mjs`, which prints a short failure summary. GitHub Actions (`.github/workflows/ci.yml`) runs `check` and the Prettier check on Linux and Windows and the end-to-end suite on Linux for every push and pull request. A committed pre-commit hook (`.githooks/`, `npm run hooks:install`) runs the architecture check and Prettier on staged files.
+
 npm run check runs import-boundary/cycle checks (client and server), the server type check, the production build, and the frontend and server Vitest suites. Server tests cover the SQL constraints, migrations (including v1 to v2), transactions and rollbacks, sign-up/sign-in/sessions, rate limits, per-user scoping, and the Host/Origin allowlist. Frontend tests cover domain invariants and ordering, exact money, readonly data, invalid JSON, schema/revision failures, storage failures, empty trips, stale responses, duplicate saves, and routed add/edit/delete and draft protection.
