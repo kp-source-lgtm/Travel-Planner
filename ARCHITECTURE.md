@@ -133,6 +133,8 @@ TripForm emits CreateTripInput to CreateTripPage. TripCatalog generates a new Tr
 
 The repository list method returns validated TripSummary entries plus an unreadable-record count. The local adapter enumerates per-trip keys without maintaining a second index that could drift out of sync. Invalid records are preserved and reported while valid trips remain accessible. TripListPage is the default home page; the demo is optional. The local adapter validates full snapshots when listing; the HTTP adapter reads a SQL summary projection instead, sorts it with the same comparator, and always reports `unreadableCount: 0` (a corrupt row surfaces as a `storage` error when that trip is opened).
 
+Browser trips saved before the SQLite switch are imported by `LegacyTripImport` (page-scoped, provided by `TripListPage`). `app.config.ts` provides the old `LocalTripRepository` through `LEGACY_TRIP_REPOSITORY`; a trip is pending only while its id is missing from the server catalog, imports use create-only saves, and browser records are never modified, so the prompt disappears once every trip is on the server and returns if the database is reset.
+
 ### Currency conversion
 
 Create a dedicated command with an explicit conversion policy and rate provenance. Re-labeling currency without converting amounts is intentionally unsupported.

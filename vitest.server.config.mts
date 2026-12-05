@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     include: ['server/**/*.spec.ts'],
     environment: 'node',
+    execArgv: ['--disable-warning=ExperimentalWarning'],
   },
 });
