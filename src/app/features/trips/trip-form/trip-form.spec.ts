@@ -57,4 +57,28 @@ describe('TripForm', () => {
     );
     expect(form.form.controls.title.value).toBe('Rome');
   });
+
+  it('shows GMT +7 option when typing Bangkok or Thailand and resolves city input on submit', async () => {
+    const { fixture, form } = await setup();
+    const submit = vi.fn();
+    form.submitted.subscribe(submit);
+
+    const zoneInput = fixture.nativeElement.querySelector(
+      '#trip-time-zone',
+    ) as HTMLInputElement;
+    zoneInput.dispatchEvent(new Event('focus'));
+    zoneInput.value = 'Bangkok';
+    zoneInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+
+    const listbox = fixture.nativeElement.querySelector('#time-zone-listbox') as HTMLElement;
+    expect(listbox?.textContent).toContain('GMT +7');
+    expect(listbox?.textContent).toContain('Bangkok, Thailand');
+
+    form.form.setValue({ ...values, destination: 'Bangkok', timeZone: 'Bangkok' });
+    form.submit();
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: 'Bangkok', timeZone: 'Asia/Bangkok' }),
+    );
+  });
 });
