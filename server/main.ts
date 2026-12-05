@@ -1,13 +1,15 @@
 import { resolve } from 'node:path';
 import { buildApp } from './app';
+import { authLimitsFromEnv } from './config';
 import { AccountStore } from './db/account-store';
 import { openDatabase } from './db/connection';
 import { SqliteTripStore } from './db/sqlite-trip-store';
 
 const location = resolve(process.env['TRIPS_DB'] ?? 'data/travel-planner.db');
-// The API has no authentication, so it only ever listens on loopback.
+// Accounts are local and the session cookie is not Secure over plain HTTP: loopback only.
 const host = '127.0.0.1';
 const port = Number(process.env['PORT'] ?? 3000);
+const limits = authLimitsFromEnv(process.env);
 
 const db = openDatabase(location);
 const accounts = new AccountStore(db);
@@ -15,6 +17,7 @@ accounts.purgeExpiredSessions();
 const app = buildApp({
   store: new SqliteTripStore(db),
   accounts,
+  limits,
   logger: { level: 'info' },
 });
 
