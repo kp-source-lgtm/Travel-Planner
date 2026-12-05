@@ -2,19 +2,20 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { AuthGateway } from '../data-access/auth-gateway';
 import { Credentials, User, parseCredentials } from '../domain/account';
 import { Result, failure } from '../domain/errors';
+import { immutable } from '../domain/primitives';
 
 export type AuthStatus = 'unknown' | 'signed-in' | 'signed-out';
 interface AuthState {
   readonly status: AuthStatus;
   readonly user: User | null;
 }
-const SIGNED_OUT: AuthState = Object.freeze({ status: 'signed-out', user: null });
+const SIGNED_OUT: AuthState = immutable({ status: 'signed-out', user: null });
 
 /** App-wide sign-in state. Pages and guards read it; only this class talks to the gateway. */
 @Injectable({ providedIn: 'root' })
 export class AuthSession {
   private readonly gateway = inject(AuthGateway);
-  private readonly state = signal<AuthState>({ status: 'unknown', user: null });
+  private readonly state = signal<AuthState>(immutable({ status: 'unknown', user: null }));
   private readonly pendingState = signal(false);
   private restoring: Promise<void> | null = null;
   private generation = 0;
@@ -30,7 +31,7 @@ export class AuthSession {
       let next: AuthState = SIGNED_OUT;
       try {
         const user = await this.gateway.me();
-        if (user) next = { status: 'signed-in', user };
+        if (user) next = immutable({ status: 'signed-in', user });
       } catch {
         // An unreachable server is treated as signed out; the sign-in page reports the error.
       }
@@ -76,7 +77,7 @@ export class AuthSession {
     try {
       const user = await request();
       this.generation++;
-      this.state.set({ status: 'signed-in', user });
+      this.state.set(immutable({ status: 'signed-in', user }));
       return { ok: true, value: user };
     } catch (error) {
       return { ok: false, error: failure(error) };

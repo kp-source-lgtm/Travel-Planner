@@ -67,6 +67,7 @@ describe('AuthSession', () => {
     const result = await session.register({ username: ' amy ', password: 'correct horse' });
     expect(result).toEqual({ ok: true, value: { id: 'u1', username: 'amy' } });
     expect(session.status()).toBe('signed-in');
+    expect(Object.isFrozen(session.user())).toBe(true);
     expect(gateway.calls).toEqual(['register:amy']);
   });
 
