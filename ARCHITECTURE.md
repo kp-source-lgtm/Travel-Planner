@@ -16,6 +16,17 @@ The foundation should make new features additive, keep invalid data out of appli
 
 ```mermaid
 flowchart TD
+  Shell[App shell, guards, auth interceptor] --> Auth[AuthSession]
+  AuthPage[AuthPage] --> Auth
+  Auth --> AuthPort[AuthGateway port]
+  HttpAuth[HttpAuthGateway] --> AuthPort
+  HttpAuth --> Domain
+  HttpAuth -- /api/auth --> Server
+  List[TripListPage] --> Catalog[TripCatalog]
+  List --> Import[LegacyTripImport]
+  Catalog --> Contract
+  Import --> Contract
+  Import --> Legacy[LEGACY_TRIP_REPOSITORY = LocalTripRepository]
   Page[TripPage] --> State[TripStore]
   Page --> MapState[TripMapStore]
   Page --> UI[ActivityForm / ActivityCard / BudgetSummary / TripMap]
@@ -34,18 +45,20 @@ flowchart TD
   Google --> Domain
   UI --> Domain
   App[Application configuration] --> Http
+  App --> HttpAuth
+  App --> Legacy
   App --> Google
 ```
 
-> Companion living documents: [docs/DESIGN_CLASS_DIAGRAM.md](./docs/DESIGN_CLASS_DIAGRAM.md) (UML class diagrams across all layers), [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) (traceable FR & NFR catalog), and [docs/SQLITE_BACKEND_PLAN.md](./docs/SQLITE_BACKEND_PLAN.md) (Fastify + `node:sqlite` backend plan).
+> Companion living documents: [docs/DESIGN_CLASS_DIAGRAM.md](./docs/DESIGN_CLASS_DIAGRAM.md) (UML class diagrams across all layers), [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) (traceable FR & NFR catalog), [docs/SQLITE_BACKEND_PLAN.md](./docs/SQLITE_BACKEND_PLAN.md) (Fastify + `node:sqlite` backend plan, schema v1) and [docs/COMPLETION_PLAN.md](./docs/COMPLETION_PLAN.md) (accounts, schema v2, and the remaining roadmap).
 
-The domain imports no Angular or storage APIs. Presentational activity components do not import the store or repository. The state layer does not import the demo or feature components. Application configuration wires the demo seed and storage adapter.
+The domain imports no Angular or storage APIs. Presentational activity components do not import the store or repository. The state layer does not import the demo or feature components. Application configuration wires the demo seed, the HTTP trip repository, the legacy browser repository used only for import, the auth gateway, and the HTTP interceptor that adds `X-Expected-User`. Data access never imports state: anything it needs from the signed-in session is provided through a token wired in `app.config.ts`. Nothing in `src/app/` imports `server/`, and `server/` imports only itself and `core/domain/`.
 
 The architecture script checks static relative imports, type imports, exports, and literal lazy imports, plus cycles. It supports this project's current relative-import convention; update it if introducing path aliases or generated imports.
 
 ## Classes versus types
 
-Use interfaces for immutable serializable data: Trip, Activity, ItineraryDay, Place, and command inputs. Use classes where there is behavior/lifecycle: TripStore, LocalTripRepository, and Angular components. Inheritance is limited to the small repository contract.
+Use interfaces for immutable serializable data: Trip, Activity, ItineraryDay, Place, User, Credentials, and command inputs. Use classes where there is behavior/lifecycle: stores (TripStore, TripCatalog, AuthSession, LegacyTripImport), adapters (LocalTripRepository, HttpTripRepository, HttpAuthGateway), server stores (SqliteTripStore, AccountStore), and Angular components. Inheritance is limited to the small port contracts (TripRepository, AuthGateway and the map gateways).
 
 TripId, DayId, ActivityId, LocalDate, LocalTime, and MinorUnits are branded types. Their constructors validate primitive input; their distinct types prevent accidental mixing of IDs. Runtime decoders are still mandatory for JSON: a cast does not validate data.
 
@@ -71,15 +84,15 @@ parseTrip is the untrusted-data boundary. It reconstructs a clean object, valida
 
 TripRepository.load(id) returns a StoredTrip or null. save(trip, expectedRevision) returns the authoritative StoredTrip or rejects. null expectedRevision means create-only. A numeric revision means compare-and-save.
 
-Local storage uses one key per trip: travel-planner:trip:<id>. Each record contains schemaVersion: 1, revision, and trip. For a future v2, implement and test an explicit v1-to-v2 migration in decodeStoredTrip; unsupported newer versions must remain untouched.
+The production adapter is `HttpTripRepository` against the SQLite API, which enforces revisions atomically (`ETag` / `If-Match` checked inside `BEGIN IMMEDIATE` transactions) and scopes every trip to the signed-in account. Its schema is versioned in `schema_migrations` (v1 trips, v2 accounts with `owner_id` in every key); migrations are append-only and rebuild tables with SQLite's documented procedure.
 
-The local adapter validates reads and writes, reports access/quota failures, and does not overwrite corrupt records. Web Locks serialize cooperating writers where available; revision checks protect against stale snapshots. A server adapter must enforce revisions atomically, for example through ETags. The browser adapter has no cross-device sync, authentication, or unlimited storage.
+`LocalTripRepository` is kept only as the source for importing trips saved in the browser before the SQLite switch. It uses one key per trip, `travel-planner:trip:<id>`, holding `schemaVersion` (currently 2, with an explicit v1-to-v2 migration in `decodeStoredTrip`), `revision`, and `trip`; unsupported newer versions remain untouched. It validates reads and writes, reports access/quota failures, and never overwrites corrupt records. Web Locks serialize cooperating writers where available. It has no cross-device sync, authentication, or unlimited storage.
 
 Successful saves return canonical data to the store. The SQLite server normalizes data (for example, activity order); the store must use the returned trip rather than assume the submitted object is authoritative.
 
 ## State and concurrency
 
-TripStore is provided at the page component. Loading states are idle/loading/ready/error; save states are idle/saving/error. Only ready state contains a trip and revision. Selected day is nullable and repaired after load or itinerary changes.
+TripStore, TripCatalog and LegacyTripImport are provided at their page components. AuthSession is the one root-provided store: it holds the signed-in user (unknown/signed-in/signed-out), restores it once at startup, and is expired by any `401` from the trip API. Loading states are idle/loading/ready/error; save states are idle/saving/error. Only ready state contains a trip and revision. Selected day is nullable and repaired after load or itinerary changes.
 
 Commands are pessimistic: persist first, publish after acknowledgement. The page displays pending state and disables controls; the store independently rejects overlapping writes. Failure preserves the previous snapshot. Load-generation tokens prevent stale load/save responses from replacing a newer active trip.
 
@@ -91,7 +104,7 @@ ActivityForm receives explicit day/currency/editing context and emits a validate
 
 TripPage handles orchestration, saving, confirmations, and feedback. It captures day and edit identity before awaiting a save. Dirty drafts are protected on day switches, edit changes, route departure, and browser unload. The browser controls whether its unload warning appears.
 
-ActivityCard and BudgetSummary are display components with typed inputs and outputs. App is a router shell. Trip pages are lazy loaded.
+ActivityCard and BudgetSummary are display components with typed inputs and outputs. App is a router shell with a header showing the signed-in user and a sign-out button. AuthPage handles sign-in and sign-up with inline validation from the shared account rules. Route guards send signed-out users to `/sign-in?returnUrl=…` (only `/trips` URLs are accepted as return targets) and signed-in users away from the auth pages. Trip and auth pages are lazy loaded.
 
 ## Performance choices
 
@@ -100,7 +113,8 @@ ActivityCard and BudgetSummary are display components with typed inputs and outp
 - Day selection uses an indexed lookup and does not rescan/re-sort the whole itinerary or recalculate spending.
 - Money formatters are cached by currency in a pure pipe.
 - Domain commands use immutable updates; unchanged records can retain identity.
-- Full validation and localStorage serialization are O(n) work per saved snapshot. The storage decoder reconstructs canonical objects, so reference sharing is not guaranteed across repository saves.
+- Full validation and serialization are O(n) work per saved snapshot, in the browser and again on the server, which rewrites a trip's day and activity rows on each save. Decoders reconstruct canonical objects, so reference sharing is not guaranteed across repository saves.
+- The catalog is a SQL summary projection, so listing does not load activities.
 - Trip size is bounded. No claim of constant-time writes or benchmark guarantee is made.
 
 Profile a real workload before adding normalized global entity stores, worker threads, or incremental persistence. A large state library is not required for the current scope.
@@ -121,7 +135,7 @@ Build a calendar form that submits DayDraft values to replaceDays. Prompt the us
 
 ### Backend
 
-The backend (`server/`) pairs **Fastify** with Node's built-in **`node:sqlite` (`DatabaseSync`)** over three normalized tables (`trips`, `itinerary_days`, `activities`) in `WAL` mode with `PRAGMA foreign_keys = ON`. Because `core/domain/` has zero framework dependencies, the server imports `parseTrip()` directly to validate every incoming write before opening a `BEGIN IMMEDIATE` transaction. Tables are `STRICT`; activities link to days through the composite key `(trip_id, day_id)` because day ids repeat across trips.
+The backend (`server/`) pairs **Fastify** with Node's built-in **`node:sqlite` (`DatabaseSync`)** over three normalized tables (`trips`, `itinerary_days`, `activities`) in `WAL` mode with `PRAGMA foreign_keys = ON`. Because `core/domain/` has zero framework dependencies, the server imports `parseTrip()` directly to validate every incoming write before opening a `BEGIN IMMEDIATE` transaction. Tables are `STRICT`; since schema v2 every key starts with `owner_id`, and activities link to days through `(owner_id, trip_id, day_id)` because trip ids repeat across users and day ids repeat across trips.
 
 The API (`/api/trips`) answers `412` when an `If-Match` / `If-None-Match` precondition fails, `428` when a `PUT` sends neither or both, and `400` when the body's trip id differs from the URL. Errors are always `{ code, message }`, every response carries `Cache-Control: no-store`, request bodies are capped at 2 MB, and the server listens on `127.0.0.1` only: accounts are local, the session cookie has no `Secure` flag over plain HTTP, and there is no email verification, so public hosting needs more work (see `docs/COMPLETION_PLAN.md` §7.6). Data lives in `data/travel-planner.db` (override with `TRIPS_DB`; port with `PORT`).
 
@@ -145,4 +159,4 @@ Create a dedicated command with an explicit conversion policy and rate provenanc
 
 ## Verification
 
-npm run check runs import-boundary/cycle checks, the production build, and Vitest suites. Tests cover domain invariants and ordering, exact money, readonly data, invalid JSON, schema/revision failures, storage failures, empty trips, stale responses, duplicate saves, and routed add/edit/delete and draft protection.
+npm run check runs import-boundary/cycle checks (client and server), the server type check, the production build, and the frontend and server Vitest suites. Server tests cover the SQL constraints, migrations (including v1 to v2), transactions and rollbacks, sign-up/sign-in/sessions, rate limits, per-user scoping, and the Host/Origin allowlist. Frontend tests cover domain invariants and ordering, exact money, readonly data, invalid JSON, schema/revision failures, storage failures, empty trips, stale responses, duplicate saves, and routed add/edit/delete and draft protection.
