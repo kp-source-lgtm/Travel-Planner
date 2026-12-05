@@ -4,7 +4,8 @@ import { openDatabase } from './db/connection';
 import { SqliteTripStore } from './db/sqlite-trip-store';
 
 const location = resolve(process.env['TRIPS_DB'] ?? 'data/travel-planner.db');
-const host = process.env['HOST'] ?? '127.0.0.1';
+// The API has no authentication, so it only ever listens on loopback.
+const host = '127.0.0.1';
 const port = Number(process.env['PORT'] ?? 3000);
 
 const db = openDatabase(location);
