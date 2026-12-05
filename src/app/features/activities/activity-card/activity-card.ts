@@ -9,7 +9,18 @@ import { MoneyPipe } from '../../../shared/money.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="activity" [class.active]="active()">
-      <time>{{ activity().time }}</time>
+      <div class="activity-time">
+        <time>{{ activity().time }}</time>
+        @if (reorderable() && !disabled()) {
+          <span
+            class="drag-handle"
+            draggable="true"
+            aria-hidden="true"
+            [attr.title]="'Drag to reorder ' + activity().title"
+            >⠿</span
+          >
+        }
+      </div>
       <div>
         <div class="title-row">
           @if (stopNumber(); as stop) {
@@ -95,6 +106,27 @@ import { MoneyPipe } from '../../../shared/money.pipe';
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       color: var(--ink);
+    }
+    .activity-time {
+      display: grid;
+      justify-items: start;
+      gap: 4px;
+    }
+    .drag-handle {
+      color: var(--ink-muted);
+      cursor: grab;
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 4px 7px;
+      border-radius: 4px;
+      user-select: none;
+    }
+    .drag-handle:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+    }
+    .drag-handle:active {
+      cursor: grabbing;
     }
     .title-row {
       display: flex;
@@ -183,6 +215,7 @@ export class ActivityCard {
   readonly disabled = input(false);
   readonly stopNumber = input<number | null>(null);
   readonly active = input(false);
+  readonly reorderable = input(false);
   readonly canMoveUp = input(false);
   readonly canMoveDown = input(false);
   readonly edit = output<Activity>();

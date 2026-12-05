@@ -1,10 +1,5 @@
 <main class="account">
   <h1>{{ signingUp ? 'Create an account' : 'Sign in' }}</h1>
-  @if (signingUp) {
-    <p>
-      If you create the first account, any trips already in the local database will belong to it.
-    </p>
-  }
   <form [formGroup]="form" (ngSubmit)="submit()">
     <label for="username">Username</label>
     <input
