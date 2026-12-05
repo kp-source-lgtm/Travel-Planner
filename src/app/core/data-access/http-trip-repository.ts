@@ -12,6 +12,7 @@ const tripsUrl = '/api/trips';
 const commonErrors: Partial<Record<number, readonly [ErrorCode, string]>> = {
   0: ['storage', "Can't reach the trip server. Check that it is running and retry."],
   400: ['validation', 'The trip could not be saved because it is invalid.'],
+  401: ['unauthenticated', 'Your session has ended. Sign in again.'],
   404: ['not-found', 'Trip not found.'],
   409: ['conflict', 'This trip changed elsewhere. Reload it before saving again.'],
   412: ['conflict', 'This trip changed elsewhere. Reload it before saving again.'],

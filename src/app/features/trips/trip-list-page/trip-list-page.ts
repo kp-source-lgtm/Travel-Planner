@@ -26,8 +26,7 @@ import { TripCatalog } from '../../../core/state/trip-catalog';
         >
           <p>
             {{ legacyImport.pending() }} {{ legacyImport.pending() === 1 ? 'trip' : 'trips' }}
-            saved in this browser can be copied to your trip catalog. The browser copies will be
-            kept.
+            saved in this browser can be copied into your account. The browser copies will be kept.
           </p>
           <button
             type="button"

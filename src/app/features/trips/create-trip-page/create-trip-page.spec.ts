@@ -1,3 +1,4 @@
+import { signedInAuthProvider } from '../../../testing/signed-in-auth';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -14,6 +15,7 @@ describe('custom trip workflow with persistent storage', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter(routes),
+          signedInAuthProvider,
           { provide: TripRepository, useClass: LocalTripRepository },
           { provide: TRIP_ID_FACTORY, useValue: () => tripId('rome-holiday') },
           {

@@ -1,7 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { tripSessionInterceptor } from './auth-navigation';
 import { routes } from './app.routes';
+import { AuthGateway } from './core/data-access/auth-gateway';
+import { HttpAuthGateway } from './core/data-access/http-auth-gateway';
 import { GoogleMapCanvasAdapter } from './core/data-access/google/google-map-canvas';
 import { GooglePlaceGateway } from './core/data-access/google/google-place-gateway';
 import { GoogleRouteGateway } from './core/data-access/google/google-route-gateway';
@@ -18,7 +21,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([tripSessionInterceptor])),
+    { provide: AuthGateway, useClass: HttpAuthGateway },
     { provide: TripRepository, useClass: HttpTripRepository },
     { provide: LEGACY_TRIP_REPOSITORY, useClass: LocalTripRepository },
     { provide: PlaceGateway, useExisting: GooglePlaceGateway },

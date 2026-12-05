@@ -1,0 +1,57 @@
+<main class="account">
+  <h1>{{ signingUp ? 'Create an account' : 'Sign in' }}</h1>
+  @if (signingUp) {
+    <p>
+      If you create the first account, any trips already in the local database will belong to it.
+    </p>
+  }
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <label for="username">Username</label>
+    <input
+      id="username"
+      type="text"
+      formControlName="username"
+      autocomplete="username"
+      spellcheck="false"
+      autocapitalize="none"
+      [attr.aria-invalid]="usernameError() ? true : null"
+      [attr.aria-describedby]="usernameError() ? 'username-error' : null"
+    />
+    @if (usernameError(); as message) {
+      <p id="username-error" class="field-error">{{ message }}</p>
+    }
+    <label for="password">Password</label>
+    <input
+      id="password"
+      type="password"
+      formControlName="password"
+      [autocomplete]="signingUp ? 'new-password' : 'current-password'"
+      [attr.aria-invalid]="passwordError() ? true : null"
+      [attr.aria-describedby]="
+        passwordError() ? 'password-error' : signingUp ? 'password-hint' : null
+      "
+    />
+    @if (passwordError(); as message) {
+      <p id="password-error" class="field-error">{{ message }}</p>
+    } @else if (signingUp) {
+      <p id="password-hint">Use at least 10 characters.</p>
+    }
+    @if (error(); as message) {
+      <p class="field-error" role="alert">{{ message }}</p>
+    }
+    <button type="submit" [disabled]="session.pending()">
+      @if (session.pending()) {
+        {{ signingUp ? 'Creating account…' : 'Signing in…' }}
+      } @else {
+        {{ signingUp ? 'Create account' : 'Sign in' }}
+      }
+    </button>
+  </form>
+  @if (signingUp) {
+    <p>
+      Already have an account? <a routerLink="/sign-in" queryParamsHandling="preserve">Sign in</a>
+    </p>
+  } @else {
+    <p>New here? <a routerLink="/sign-up" queryParamsHandling="preserve">Create an account</a></p>
+  }
+</main>

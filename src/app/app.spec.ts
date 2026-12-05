@@ -1,3 +1,4 @@
+import { signedInAuthProvider } from './testing/signed-in-auth';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -15,6 +16,7 @@ describe('Routed trip page', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
+        signedInAuthProvider,
         { provide: TripRepository, useValue: repository },
         {
           provide: TRIP_SEED,

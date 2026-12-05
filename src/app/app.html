@@ -1,5 +1,17 @@
 <nav class="app-nav" aria-label="Main navigation">
   <a routerLink="/trips">Travel planner</a>
-  <div><a routerLink="/trips">My trips</a><a routerLink="/trips/new">Create trip</a></div>
+  @if (session.user(); as user) {
+    <div>
+      <a routerLink="/trips">My trips</a>
+      <a routerLink="/trips/new">Create trip</a>
+      <span>Signed in as {{ user.username }}</span>
+      <button type="button" [disabled]="session.pending()" (click)="signOut()">Sign out</button>
+    </div>
+  } @else if (currentTripUrl; as returnUrl) {
+    <a routerLink="/sign-in" [queryParams]="{ returnUrl }">Sign in again</a>
+  }
 </nav>
+@if (session.user() && signOutError(); as message) {
+  <p class="account-error" role="alert">{{ message }}</p>
+}
 <router-outlet />

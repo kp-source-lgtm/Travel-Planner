@@ -1,3 +1,4 @@
+import { signedInAuthProvider } from '../../../testing/signed-in-auth';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -53,6 +54,7 @@ describe('Importing browser trips from the catalog', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
+        signedInAuthProvider,
         { provide: TripRepository, useValue: destination },
         { provide: LEGACY_TRIP_REPOSITORY, useClass: LocalTripRepository },
         { provide: TRIP_STORAGE, useValue: storage },
