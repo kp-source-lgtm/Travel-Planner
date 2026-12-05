@@ -49,24 +49,3 @@ server/
 ```
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for design decisions and extension recipes, [docs/DESIGN_CLASS_DIAGRAM.md](./docs/DESIGN_CLASS_DIAGRAM.md) for the living UML class diagrams, [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) for the functional and non-functional requirements catalog, and [docs/SQLITE_BACKEND_PLAN.md](./docs/SQLITE_BACKEND_PLAN.md) for the SQLite backend implementation plan.
-
-## Current behavior
-
-- A form emits validated ActivityDraft data. The page captures the destination day and issues a store command.
-- The store validates the command, saves through the repository, and publishes the new trip only after success.
-- A failed write preserves both the displayed trip and form input. Duplicate pending commands are rejected.
-- Switching days or starting a different edit with a dirty draft requires confirmation. Deletion and demo reset require confirmation.
-- Trips with no days have a supported empty state. Removing a day with activities is rejected until activities are explicitly moved or deleted.
-- Activity position determines display order. Scheduled time is separate and is never changed by moving/reordering.
-- Costs use integer minor units and one currency per trip. Currency changes are deliberately excluded from the metadata edit command; conversion needs an explicit future workflow.
-- Trips saved in this browser before the SQLite switch are offered for import on `/trips`. Importing copies only trips the server does not have yet and leaves the browser copies untouched.
-- The SQLite server and the HTTP adapter validate every trip with the same domain decoder; saves use revision preconditions so stale tabs get a conflict instead of overwriting. The local repository (still available) validates schema versions, revisions, identities, references, dates, costs, locations, and ordering. Corrupt/newer-format records are left untouched.
-- Each route page owns its store. The repository is shared. Missing non-demo trips show an error rather than silently creating demo data.
-
-## Limits and next features
-
-There is no calendar editor for existing trips, drag-and-drop control, trip sharing, email verification or email password reset, or currency-conversion workflow yet. The domain already exposes commands for activity movement/order, metadata updates, and itinerary replacement.
-
-Each save sends and rewrites a whole trip. Domain validation caps a trip at 3,660 days and 10,000 activities; this is a supported-data bound, not a performance guarantee for all devices. For much larger data, measure first and consider per-activity endpoints before adding more state machinery.
-
-The server checks revisions inside `BEGIN IMMEDIATE` transactions, so stale writers from any tab are rejected. If you switch back to the local adapter, Web Locks serialize writes across cooperating tabs where supported, and cross-tab checks are best-effort elsewhere.
