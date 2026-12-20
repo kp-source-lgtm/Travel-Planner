@@ -52,18 +52,18 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
 CMD ["node", "--disable-warning=ExperimentalWarning", "main.cjs"]
 
 # ---- Runtime: web ----------------------------------------------------------------------------
-# nginx-unprivileged runs as uid 101 and listens on 8080, so nothing in it runs as root.
-FROM nginxinc/nginx-unprivileged:stable-alpine AS web
-# Upstream rebuilds of this tag lag behind Alpine's security fixes (CI's Trivy gate caught 39
-# fixable HIGH/CRITICAL findings in it), so apply the fixes at build time, then drop back to the
-# image's unprivileged nginx user (uid 101).
-USER root
+# The official nginx image, made unprivileged here. (nginxinc/nginx-unprivileged stopped being
+# rebuilt in October 2026 and fell three nginx security releases behind; CI's Trivy gate caught
+# it.) nginx runs as the image's nginx user (uid 101) and listens on 8080.
+FROM nginx:stable-alpine AS web
+# Alpine security fixes released after the image was built.
 RUN apk upgrade --no-cache
-USER 101
+COPY deploy/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --chmod=0755 deploy/nginx/40-maps-config.sh /docker-entrypoint.d/40-maps-config.sh
 COPY --from=build-web /app/dist/travel-planner/browser /usr/share/nginx/html
+USER 101
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
