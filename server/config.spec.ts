@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { authLimitsFromEnv } from './config';
+import { authLimitsFromEnv, listenHostFromEnv } from './config';
 import { DEFAULT_LIMITS } from './routes/auth';
+
+describe('listenHostFromEnv', () => {
+  it('listens on loopback unless told otherwise', () => {
+    expect(listenHostFromEnv({})).toBe('127.0.0.1');
+    expect(listenHostFromEnv({ API_HOST: '' })).toBe('127.0.0.1');
+    expect(listenHostFromEnv({ API_HOST: '   ' })).toBe('127.0.0.1');
+  });
+  it('uses API_HOST when it is set', () => {
+    expect(listenHostFromEnv({ API_HOST: '0.0.0.0' })).toBe('0.0.0.0');
+    expect(listenHostFromEnv({ API_HOST: ' ::1 ' })).toBe('::1');
+  });
+});
 
 describe('authLimitsFromEnv', () => {
   it('keeps the defaults when nothing is set', () => {

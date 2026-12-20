@@ -1,0 +1,30 @@
+# Keeps the build context small, and keeps local data and secrets out of every image.
+
+# Secrets and local data: must never reach an image
+.env
+.env.*
+!.env.example
+public/maps-config.local.json
+data/
+
+# Dependencies and build output are recreated inside the build
+node_modules/
+dist/
+out/
+tmp/
+.angular/
+
+# Not needed to build the images
+.git/
+.github/
+.githooks/
+.vscode/
+.idea/
+docs/
+e2e/
+test-results/
+playwright-report/
+blob-report/
+coverage/
+*.md
+compose.yaml

@@ -1,5 +1,15 @@
 import { AuthLimits, DEFAULT_LIMITS } from './routes/auth';
 
+/**
+ * The address the API listens on: loopback unless API_HOST says otherwise. The container image
+ * sets 0.0.0.0 so nginx in the neighbouring container can reach it; the API port is never
+ * published, and the loopback Host/Origin guard in app.ts still applies to every request.
+ */
+export function listenHostFromEnv(env: NodeJS.ProcessEnv): string {
+  const raw = env['API_HOST']?.trim();
+  return raw === undefined || raw === '' ? '127.0.0.1' : raw;
+}
+
 const LIMIT_VARIABLES: Readonly<Record<keyof AuthLimits, string>> = {
   loginPerUser: 'AUTH_LOGIN_PER_USER',
   loginPerAddress: 'AUTH_LOGIN_PER_ADDRESS',

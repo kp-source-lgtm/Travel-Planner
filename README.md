@@ -18,6 +18,29 @@ Angular + TypeScript travel planner with validated domain data, a local Fastify 
 - `npm run check:architecture`: enforce allowed dependencies and reject dependency cycles.
 - `npm run reset-password -- <username>`: set a new password for a local account (prompts for it) and sign that account out everywhere. There is no email-based reset.
 
+## Run with Docker
+
+Needs Docker Desktop (or Docker Engine with Compose). No Node install required.
+
+```sh
+cp .env.example .env          # optional: add MAPS_API_KEY for Google Maps
+docker compose up --build -d  # builds both images and starts them
+```
+
+Open http://localhost:8080. Two containers run:
+
+- `web`: nginx serving the Angular build and forwarding `/api` to the API. Published on `127.0.0.1` only, so the app is reachable from this computer and not from your network.
+- `api`: the Fastify + SQLite API, not published at all. Accounts and trips are kept in the `trip-data` volume.
+
+Useful commands:
+
+- `docker compose logs -f`: follow both containers' logs.
+- `docker compose down`: stop; your data stays in the volume. `docker compose down -v` also deletes it.
+- `docker compose exec api node reset-password.cjs <username>`: reset a local account's password inside the running container (it prompts for the new one).
+- `docker compose ps`: both containers should show `healthy`.
+
+The images are built from one multi-stage [Dockerfile](./Dockerfile) (`--target api` and `--target web`); nginx's configuration is in [deploy/nginx](./deploy/nginx). Both run as non-root users with read-only filesystems and no Linux capabilities. `npm run build:server` produces the API bundle the `api` image runs.
+
 Create an account at `/sign-up` (or sign in at `/sign-in`); every trip belongs to the signed-in account. The first account created also receives any trips saved before accounts existed. Then open `/trips` to see saved trips, or `/trips/new` to create one with a name, destination, inclusive date range, currency, budget, and destination time zone. Empty itinerary days are generated automatically. `/trips/tokyo-demo` remains an optional sample and is created only when no saved demo exists. Adds, edits, deletes and resets are persisted after each successful action to `data/travel-planner.db` on this machine. Accounts are local to this machine and the API listens on localhost only; this is not cloud synchronization.
 
 ## Structure
@@ -46,6 +69,9 @@ server/
   db/                SQLite connection, migrations and transactional trip store
   routes/            Fastify /api/trips routes
   app.ts, main.ts    API factory (testable with inject) and the loopback listener
+deploy/nginx/        nginx site config, security headers, maps-config startup script (web image)
+Dockerfile           Multi-stage build for the api and web images
+compose.yaml         Runs both containers locally
 ```
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for design decisions and extension recipes, [docs/DESIGN_CLASS_DIAGRAM.md](./docs/DESIGN_CLASS_DIAGRAM.md) for the living UML class diagrams, [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) for the functional and non-functional requirements catalog, and [docs/SQLITE_BACKEND_PLAN.md](./docs/SQLITE_BACKEND_PLAN.md) for the SQLite backend implementation plan.
