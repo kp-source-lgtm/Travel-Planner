@@ -39,8 +39,23 @@ Useful commands:
 - `docker compose down`: stop; your data stays in the volume. `docker compose down -v` also deletes it.
 - `docker compose exec api node reset-password.cjs <username>`: reset a local account's password inside the running container (it prompts for the new one).
 - `docker compose ps`: both containers should show `healthy`.
+- `npm run smoke`: read-only checks that the running containers are wired up correctly (headers, caching, `/api` proxying, the API's host guard).
 
 The images are built from one multi-stage [Dockerfile](./Dockerfile) (`--target api` and `--target web`); nginx's configuration is in [deploy/nginx](./deploy/nginx). Both run as non-root users with read-only filesystems and no Linux capabilities. `npm run build:server` produces the API bundle the `api` image runs.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs on every push and pull request:
+
+| Job                          | What it does                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` (Ubuntu and Windows) | secrets, architecture, type check, build, unit tests                                                                                                                                                                                                                                                                                                                       |
+| `e2e`                        | Playwright suite in Chromium                                                                                                                                                                                                                                                                                                                                               |
+| `dockerfile lint`            | hadolint                                                                                                                                                                                                                                                                                                                                                                   |
+| `dependency scan`            | Trivy on `package-lock.json` (the API image holds a bundle, which an image scan cannot see into)                                                                                                                                                                                                                                                                           |
+| `images`                     | builds both images, scans them with Trivy (fails on fixable HIGH/CRITICAL, full report in the Security tab), starts them with Compose, checks the API is unpublished and both run as non-root, runs `npm run smoke -- --with-signup`, restarts the API to prove data persists; on `main` only, pushes those same images to `ghcr.io/<owner>/travel-planner-api` and `-web` |
+
+Every action is pinned to a commit SHA, jobs get the least permissions they need, and Dependabot opens weekly PRs for npm packages, actions and base images, each of which must pass this pipeline.
 
 ## Secrets and the Google Maps key
 

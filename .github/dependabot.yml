@@ -1,0 +1,39 @@
+# Weekly update PRs. Each one runs the full CI (tests, scans, smoke test) before it can merge,
+# which is what makes pinning safe: nothing goes stale, and nothing updates without passing CI.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Australia/Melbourne
+    open-pull-requests-limit: 5
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*']
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Actions are pinned to commit SHAs; Dependabot moves the SHA and the version comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Australia/Melbourne
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Base images in the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Australia/Melbourne
+    ignore:
+      # Stay on the Node LTS line that package.json's engines field expects.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
