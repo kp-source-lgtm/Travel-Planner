@@ -1,0 +1,49 @@
+# Runs the whole app in containers: docker compose up --build, then open http://localhost:8080
+# Optional settings come from a .env file next to this one (copy .env.example).
+name: travel-planner
+
+services:
+  api:
+    build:
+      context: .
+      target: api
+    image: travel-planner-api:local
+    restart: unless-stopped
+    volumes:
+      - trip-data:/data
+    # No "ports:" on purpose. The API is reachable only from the web container on the
+    # private compose network, never from your machine or your LAN directly.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: .
+      target: web
+    image: travel-planner-web:local
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      MAPS_API_KEY: ${MAPS_API_KEY:-}
+      MAPS_MAP_ID: ${MAPS_MAP_ID:-DEMO_MAP_ID}
+    ports:
+      # Bound to 127.0.0.1 so only this computer can open the app: it stays local-only.
+      - '127.0.0.1:${WEB_PORT:-8080}:8080'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  # Accounts and trips. Survives `docker compose down`; removed only by `down -v`.
+  trip-data:

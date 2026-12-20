@@ -45,6 +45,9 @@ Thumbs.db
 
 # Local untracked secrets and outputs
 /public/maps-config.local.json
+/.env
+/.env.*
+!/.env.example
 /out
 
 # Local SQLite data
