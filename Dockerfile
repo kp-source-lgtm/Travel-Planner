@@ -54,6 +54,12 @@ CMD ["node", "--disable-warning=ExperimentalWarning", "main.cjs"]
 # ---- Runtime: web ----------------------------------------------------------------------------
 # nginx-unprivileged runs as uid 101 and listens on 8080, so nothing in it runs as root.
 FROM nginxinc/nginx-unprivileged:stable-alpine AS web
+# Upstream rebuilds of this tag lag behind Alpine's security fixes (CI's Trivy gate caught 39
+# fixable HIGH/CRITICAL findings in it), so apply the fixes at build time, then drop back to the
+# image's unprivileged nginx user (uid 101).
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --chmod=0755 deploy/nginx/40-maps-config.sh /docker-entrypoint.d/40-maps-config.sh
