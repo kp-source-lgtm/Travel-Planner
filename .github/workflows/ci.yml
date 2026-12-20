@@ -252,10 +252,20 @@ jobs:
 
       - name: Start the containers
         run: docker compose up --no-build --detach --wait --wait-timeout 120
-      - name: API port is not published
+      # Reads Docker's real port bindings (and prints them): `docker compose port` exits 0 even
+      # for a port that is not published, so it cannot be used for this check.
+      - name: Only web is published, and only on 127.0.0.1
         run: |
-          if docker compose port api 3000 >/dev/null 2>&1; then
-            echo "::error::The api container publishes port 3000; only web should be reachable."
+          api=$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$(docker compose ps -q api)")
+          web=$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$(docker compose ps -q web)")
+          echo "api port bindings: $api"
+          echo "web port bindings: $web"
+          if [ "$api" != "{}" ] && [ "$api" != "null" ]; then
+            echo "::error::The api container publishes a port; only web should be reachable."
+            exit 1
+          fi
+          if ! grep -q '"HostIp":"127.0.0.1"' <<< "$web" || grep -qE '"HostIp":"(0\.0\.0\.0|::|)"' <<< "$web"; then
+            echo "::error::web must be published on 127.0.0.1 only, never on all interfaces."
             exit 1
           fi
       - name: Containers run as non-root
