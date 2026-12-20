@@ -1,9 +1,11 @@
 #!/bin/sh
 # Fast checks that work on every machine the agents use (pure JavaScript, no native binaries):
-# architecture boundaries for the whole tree, and Prettier on the staged source files.
+# no secrets in the staged changes, architecture boundaries for the whole tree, and Prettier on
+# the staged source files.
 # Build and tests run in `npm run verify` and in CI. Install with `npm run hooks:install`.
 set -e
 
+node scripts/check-secrets.mjs --staged
 node scripts/check-architecture.mjs
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- \

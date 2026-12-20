@@ -16,6 +16,7 @@ Angular + TypeScript travel planner with validated domain data, a local Fastify 
 - `npm test -- --watch=false`: frontend tests only.
 - `npm run test:server`: server tests only (in-memory SQLite).
 - `npm run check:architecture`: enforce allowed dependencies and reject dependency cycles.
+- `npm run check:secrets`: refuse committed secrets (local `.env` and maps config files, private keys, Google/AWS/GitHub credentials). The pre-commit hook runs it on staged changes; `check` and CI run it on every tracked file.
 - `npm run reset-password -- <username>`: set a new password for a local account (prompts for it) and sign that account out everywhere. There is no email-based reset.
 
 ## Run with Docker
@@ -40,6 +41,18 @@ Useful commands:
 - `docker compose ps`: both containers should show `healthy`.
 
 The images are built from one multi-stage [Dockerfile](./Dockerfile) (`--target api` and `--target web`); nginx's configuration is in [deploy/nginx](./deploy/nginx). Both run as non-root users with read-only filesystems and no Linux capabilities. `npm run build:server` produces the API bundle the `api` image runs.
+
+## Secrets and the Google Maps key
+
+The Maps key is a browser key: Google sends it to every visitor's browser, so it cannot be hidden from users. What matters is that it never lands in git or an image, and that Google only honours it from the right places.
+
+- **Where it lives:** `.env` (Docker) and `public/maps-config.local.json` (`npm start`). Both are ignored by git and excluded from Docker builds; the `web` container writes the browser config from the environment at start-up. Templates: `.env.example`, `public/maps-config.example.json`.
+- **Guard rails:** `npm run check:secrets` in the pre-commit hook and in CI blocks these files and credential-shaped strings, even after `git add -f`.
+- **Restrict the key** in Google Cloud Console (APIs & Services > Credentials):
+  - Application restriction, Websites: `http://localhost:4200/*`, `http://localhost:8080/*`, `http://127.0.0.1:8080/*`.
+  - API restriction: only the Maps APIs the app calls (Maps JavaScript API; Places API if place search is used).
+  - Quotas: cap daily requests for each enabled API, and set a billing budget alert.
+- **If a key leaks** (committed, pasted, shared): create a replacement, update `.env` and the local config, then delete the old key. Removing it from git history alone does not make it safe.
 
 Create an account at `/sign-up` (or sign in at `/sign-in`); every trip belongs to the signed-in account. The first account created also receives any trips saved before accounts existed. Then open `/trips` to see saved trips, or `/trips/new` to create one with a name, destination, inclusive date range, currency, budget, and destination time zone. Empty itinerary days are generated automatically. `/trips/tokyo-demo` remains an optional sample and is created only when no saved demo exists. Adds, edits, deletes and resets are persisted after each successful action to `data/travel-planner.db` on this machine. Accounts are local to this machine and the API listens on localhost only; this is not cloud synchronization.
 
