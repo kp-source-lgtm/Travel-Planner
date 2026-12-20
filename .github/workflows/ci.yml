@@ -12,6 +12,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege: jobs get read-only access unless they ask for more below.
+# Every action is pinned to a full commit SHA (version in the comment), because a tag can be
+# moved to malicious code, as happened to aquasecurity/trivy-action in March 2026. Dependabot
+# proposes the updates.
 permissions:
   contents: read
 
@@ -26,8 +30,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -45,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Detect the Playwright suite
         id: suite
         shell: bash
@@ -56,7 +60,7 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "No Playwright suite yet (COMPLETION_PLAN §3, G5); skipping end-to-end tests." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.suite.outputs.present == 'true'
         with:
           node-version: 24
@@ -65,7 +69,7 @@ jobs:
         run: npm ci
       - name: Cache Playwright browsers
         if: steps.suite.outputs.present == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -79,10 +83,216 @@ jobs:
         run: node scripts/e2e-summary.mjs
       - name: Upload report and traces
         if: failure() && steps.suite.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: |
             playwright-report/
             test-results/
           retention-days: 14
+
+  dockerfile:
+    name: dockerfile lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: warning
+
+  dependencies:
+    name: dependency scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The API image holds an esbuild bundle, so an image scan cannot see which npm packages
+      # are inside it. Scanning the lockfile covers them (production dependencies only).
+      - name: Scan npm dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: package-lock.json
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+  images:
+    name: images (build, scan, smoke test, publish)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # upload image scan results to the Security tab
+      packages: write # push to GitHub Container Registry; only the main-branch steps use it
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Registry paths must be lowercase. Values reach the shell through env, never through
+      # ${{ }} inside run:, so a crafted branch name cannot inject commands.
+      - name: Image names
+        run: echo "IMAGE_PREFIX=ghcr.io/${OWNER,,}/travel-planner" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Tags for the api image
+        id: meta-api
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-api
+          tags: |
+            type=sha
+            type=ref,event=branch
+            type=ref,event=pr
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Tags for the web image
+        id: meta-web
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-web
+          tags: |
+            type=sha
+            type=ref,event=branch
+            type=ref,event=pr
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # Images are loaded into the runner's Docker so the exact images that are scanned and
+      # smoke-tested are the ones pushed. pull: true picks up patched base images every build.
+      - name: Build api image
+        id: build-api
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: api
+          pull: true
+          load: true
+          provenance: false
+          tags: |
+            ${{ steps.meta-api.outputs.tags }}
+            travel-planner-api:local
+          labels: ${{ steps.meta-api.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build web image
+        id: build-web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: web
+          pull: true
+          load: true
+          provenance: false
+          tags: |
+            ${{ steps.meta-web.outputs.tags }}
+            travel-planner-web:local
+          labels: ${{ steps.meta-web.outputs.labels }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      # Gate: fail on HIGH or CRITICAL vulnerabilities that already have a fix.
+      - name: Scan api image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: travel-planner-api:local
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Scan web image
+        if: (success() || failure()) && steps.build-web.outcome == 'success'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: travel-planner-web:local
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-setup-trivy: true
+
+      # Full reports (all severities) for the repository's Security tab, pass or fail.
+      - name: Image scan reports
+        if: (success() || failure()) && steps.build-api.outcome == 'success'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: travel-planner-api:local
+          scanners: vuln
+          format: sarif
+          output: trivy-api.sarif
+          skip-setup-trivy: true
+      - name: Image scan reports (web)
+        if: (success() || failure()) && steps.build-web.outcome == 'success'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: travel-planner-web:local
+          scanners: vuln
+          format: sarif
+          output: trivy-web.sarif
+          skip-setup-trivy: true
+      - name: Upload api scan report
+        if: (success() || failure()) && hashFiles('trivy-api.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-api.sarif
+          category: image-api
+      - name: Upload web scan report
+        if: (success() || failure()) && hashFiles('trivy-web.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-web.sarif
+          category: image-web
+
+      - name: Start the containers
+        run: docker compose up --no-build --detach --wait --wait-timeout 120
+      - name: API port is not published
+        run: |
+          if docker compose port api 3000 >/dev/null 2>&1; then
+            echo "::error::The api container publishes port 3000; only web should be reachable."
+            exit 1
+          fi
+      - name: Containers run as non-root
+        run: |
+          for service in api web; do
+            uid=$(docker compose exec -T "$service" id -u)
+            echo "$service runs as uid $uid"
+            [ "$uid" != "0" ] || { echo "::error::$service runs as root"; exit 1; }
+          done
+      - name: Smoke test
+        run: node scripts/smoke-test.mjs --with-signup
+      - name: Data survives a restart
+        run: |
+          docker compose restart api
+          docker compose up --no-build --detach --wait --wait-timeout 60
+          docker compose exec -T api node -e "
+            const db = new (require('node:sqlite').DatabaseSync)(process.env.TRIPS_DB, { readOnly: true });
+            const { n } = db.prepare('SELECT count(*) AS n FROM users').get();
+            console.log('accounts after restart:', n);
+            process.exit(n > 0 ? 0 : 1);"
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop the containers
+        if: always()
+        run: docker compose down --volumes
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the tested images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push --all-tags "$IMAGE_PREFIX-api"
+          docker push --all-tags "$IMAGE_PREFIX-web"
+          echo "Published $IMAGE_PREFIX-api and -web for ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
